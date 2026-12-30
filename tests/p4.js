@@ -1,0 +1,1 @@
+play('wild');step(function(){},200);tap('cross',760);tap('start',120);tap('start',200);tap('cross',200);tap('down',40);tap('down',40);shot('a');tap('cross',400);shot('b');tap('cross',200);shot('c');for(var i=0;i<30;i++)tap('cross',60);shot('d');for(i=0;i<30;i++)tap('cross',60);shot('e');step(function(){log(pos());},1);tap('left',60,40);shot('f');

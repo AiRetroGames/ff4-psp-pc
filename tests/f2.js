@@ -1,0 +1,1 @@
+var DD='@ROOT@/out/files/';step(function(){takeFile({name:'me.iso',path:DD+'me.iso',size:890634240});},5);until(function(){return !A.wait;},30);step(function(){log('changed iso: '+(A.toast&&A.toast.t)+' game '+!!S.g);},1);shot('w');

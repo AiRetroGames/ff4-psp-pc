@@ -1,0 +1,72 @@
+diff --git a/Common/CMakeLists.txt b/Common/CMakeLists.txt
+index e80b97c..8e880c8 100644
+--- a/Common/CMakeLists.txt
++++ b/Common/CMakeLists.txt
+@@ -291,8 +291,6 @@ add_library(Common STATIC
+ 	Render/Text/draw_text_android.h
+ 	Render/Text/draw_text_win.cpp
+ 	Render/Text/draw_text_win.h
+-	Render/Text/draw_text_uwp.cpp
+-	Render/Text/draw_text_uwp.h
+ 	Audio/AudioBackend.h
+ 	Audio/SampleRing.h
+ 	System/Display.cpp
+diff --git a/Core/Loaders.cpp b/Core/Loaders.cpp
+index dbe2c5a..e3ab49a 100644
+--- a/Core/Loaders.cpp
++++ b/Core/Loaders.cpp
+@@ -53,7 +53,14 @@ struct PVD {
+ 	char volumeId[32];  // In PSP games, this sometimes has the name of the game but far from always.
+ };
+ 
++// FF4 PC: lets the program lay its changes over the player's disc file while it is read.
++FileLoader *(*g_discHook)(const Path &) = nullptr;
++
+ FileLoader *ConstructFileLoader(const Path &filename) {
++	if (g_discHook) {
++		if (FileLoader *mine = g_discHook(filename))
++			return mine;
++	}
+ 	if (filename.Type() == PathType::HTTP) {
+ 		FileLoader *baseLoader = new RetryingFileLoader(new HTTPFileLoader(filename));
+ 		// For headless, avoid disk caching since it's usually used for tests that might mutate.
+diff --git a/Core/System.cpp b/Core/System.cpp
+index 5fd1c2d..80440f9 100644
+--- a/Core/System.cpp
++++ b/Core/System.cpp
+@@ -686,7 +686,7 @@ static bool CPU_Init(FileLoader *fileLoader, IdentifiedFileType type, std::strin
+ 	// Most game discs carry a firmware updater, so this is where a NAND with nothing (or only the
+ 	// fonts) in it gets filled in. Has to happen before the mount below: the install erases and
+ 	// rewrites the very directory flash0:/flash1: point at.
+-	AutoInstallFirmwareFromDisc();
++	// FF4 PC: no system software is taken off the disc, the game does not need any.
+ 
+ 	MountFileSystems();
+ 
+diff --git a/libretro/libretro.cpp b/libretro/libretro.cpp
+index 2bc9921..ffb91a0 100644
+--- a/libretro/libretro.cpp
++++ b/libretro/libretro.cpp
+@@ -1234,6 +1234,8 @@ static const struct retro_controller_info ports[] =
+ // RetroLogCallback's handle, so retro_deinit() can remove it
+ static int log_callback_handle = -1;
+ 
++VFSBackend *(*g_assetHook)() = nullptr;
++
+ void retro_init(void)
+ {
+    TimeInit();
+@@ -1349,7 +1351,12 @@ void retro_init(void)
+    g_Config.bDiscordRichPresence = false;
+    g_Config.nandRootDirectory = GetSysDirectory(PSPDirectories::DIRECTORY_NAND);
+ 
+-   g_VFS.Register("", new DirectoryReader(retro_base_dir));
++   // FF4 PC: the few files the core needs are made by the program itself.
++   extern VFSBackend *(*g_assetHook)();
++   if (g_assetHook)
++      g_VFS.Register("", g_assetHook());
++   else
++      g_VFS.Register("", new DirectoryReader(retro_base_dir));
+ 
+    g_threadManager.Init(cpu_info.num_cores, cpu_info.logical_cpu_count);
+ 

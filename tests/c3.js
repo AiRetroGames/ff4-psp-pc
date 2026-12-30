@@ -1,0 +1,1 @@
+play('ui2');step(function(){},200);tap('cross',760);tap('start',120);tap('start',200);tap('cross',200);shot('t');for(var i=0;i<5;i++)tap('down',30);tap('cross',200);shot('i1');tap('cross',300);shot('i2');tap('cross',600);step(function(){},1500);shot('i3');tap('cross',300);shot('i4');

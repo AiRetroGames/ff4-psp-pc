@@ -1,0 +1,6 @@
+/* the tables read from the disc against the ones the web page carries */
+var K=JSON.parse(fileText('@ROOT@/tooldata/tables.json')),E=null;openGame();step(function(){if(FF4_OPLEN.length&&FF4_OPLEN[0]!==2)log('early');FF4W.openEboot(S.g).then(function(r){E=r;});},1);until(function(){return E;},20,'eb');
+step(function(){log('script lengths '+(JSON.stringify(FF4_OPLEN)===K.FF4_OPLEN.replace(/\s/g,'')?'the same ':'DIFFERENT ')+FF4_OPLEN.length);var t=H.now(),m=T.mapIndex();log('map index '+(JSON.stringify(m)===JSON.stringify(eval('('+K.FF4_MAPINDEX+')'))?'the same ':'DIFFERENT ')+Object.keys(m).length+' '+(H.now()-t).toFixed(2)+'s');
+var r=FF4ITEMS.ff4OnlyEdits?FF4ITEMS.ff4OnlyEdits(E.elf):null;log('Final Fantasy IV only: '+(r?(r.err||'fine, '+r.edits.length):'?'));},1);
+step(function(){newSave('Tester');});until(function(){return H.isOn()&&H.ready()&&!A.wait;},20,'boot');step(function(){H.mouse(0,0,0);go('maps');},60);
+['wld_map00','wld_map00s','wld_map01','wld_map02'].forEach(function(w){step(function(){S.area=w;S.map=null;redraw();},10);step(function(){var a=T.worldPics(),b=eval('('+K.WORLD_OBJS+')')[w],f=function(x){return x.map(function(r){return r.join();}).sort().join('\n');};log(w+' pictures '+(a&&f(a)===f(b)?'the same ':'DIFFERENT ')+(a&&a.length)+' '+b.length);},1);shot(w);shot(w);});

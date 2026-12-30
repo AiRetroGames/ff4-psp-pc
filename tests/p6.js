@@ -1,0 +1,1 @@
+play('lv1');toTitle();tap('cross',150);tap('cross',150);shot('a');tap('cross',400);step(function(){log(pos());},1);shot('b');tap('triangle',90);shot('c');tap('down',20);tap('down',20);tap('down',20);tap('cross',60);tap('cross',90);shot('d');

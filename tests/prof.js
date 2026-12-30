@@ -1,0 +1,4 @@
+function wrap(o,k,n){var f=o[k];if(typeof f!=='function')return;o[k]=function(){var t=H.now(),r=f.apply(this,arguments);var p=PR[n+k]=PR[n+k]||[0,0];p[0]+=H.now()-t;p[1]++;return r;};}
+var PR={};['FF4','FF4W','FF4POTS','FF4TITLE','FF4MON','FF4HEROES','FF4ITEMS','FF4OBJ','FF4PIECES','FF4RZ'].forEach(function(n){var o=eval(n);Object.keys(o).forEach(function(k){if(!/^[A-Z]/.test(k))wrap(o,k,n+'.');});});['unpack','repack','crc','tim2','map','blit','hash','aes','discRead'].forEach(function(k){wrap(H,k,'H.');});
+openGame();var b=null,t0;
+[STATES.text,STATES.glow].forEach(function(s,i){step(function(){PR={};b=null;A.keep=[];t0=H.now();build(mergeState(s),function(x){b=x||1;});});until(function(){return b;},60);step(function(){log('build '+i+' '+(H.now()-t0).toFixed(1)+'s');Object.keys(PR).sort(function(a,b){return PR[b][0]-PR[a][0];}).slice(0,16).forEach(function(k){log('  '+k+' '+PR[k][0].toFixed(2)+'s x'+PR[k][1]);});});});

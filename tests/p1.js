@@ -1,0 +1,1 @@
+play('walk1');load(1);tap('right',200,40);wallsOf('CN_baron_town','town_baron_01',[[14,22,1],[16,22,1],[18,22,1],[20,22,1],[5,14,1],[9,22,1]]); goTo(9,19,30);goTo(9,16,30);goTo(6,14,30);tap('left',30,3);tap('cross',60);shot('a');tap('cross',60);goTo(6,15);tap('cross',60);shot('b');tap('cross',60);tap('triangle',90);tap('cross',90);shot('c');

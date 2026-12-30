@@ -1,0 +1,1 @@
+play('wild');step(function(){H.mouse(0,0,0);A.toast=null;go('rnd');},20);shot('a');step(function(){go('save');},20);shot('b');step(function(){A.page='saves';},10);shot('c');step(function(){go('items');},30);shot('d');step(function(){go('title');},30);shot('e');

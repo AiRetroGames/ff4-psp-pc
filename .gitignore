@@ -1,0 +1,15 @@
+# the engine, what is built, and everything that comes from the game or the web page: never in the repository
+ref/
+b1/
+core/
+out/
+run/
+tmp/
+tooldata/
+nomani/
+*.iso
+*.cso
+*.bps
+*.st
+*.bin
+*.rgba
