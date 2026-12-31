@@ -3,7 +3,10 @@
 #pragma once
 enum { GROUND = 0, SOLID, WATER, ACTOR, BOX, FAR, FLYER };
 static uint32_t rd32(uint32_t a) { uint8_t *p = ram(a, 4); uint32_t v = 0; if (p) memcpy(&v, p, 4); return v; }
-static bool heroAt(int &x, int &y) { const int16_t *q = (const int16_t *)ram(0x08C4F5F8, 4); x = q[0]; y = q[1]; if (x || y) return true; x = y = -1; return false; }   // not known in The After Years
+static bool heroAt(int &x, int &y, int *fx = nullptr, int *fy = nullptr) {   // the hero's square, and the exact spot in dots. The After Years keeps it somewhere else than the other two
+	const int16_t *q = (const int16_t *)ram(0x08C4F5F8, 4), *t = (const int16_t *)ram(0x08C4E5BC, 16); x = q[0]; y = q[1]; if (fx) { *fx = x * 32; *fy = y * 32; } if (x || y) return true;
+	int32_t ex, ey; memcpy(&ex, t, 4); memcpy(&ey, t + 2, 4); x = t[6]; y = t[7]; if ((x || y) && x >= 0 && y >= 0 && x < 1024 && y < 1024 && abs(ex - x * 32) <= 32 && abs(ey - y * 32) <= 32) { if (fx) { *fx = ex; *fy = ey; } return true; }
+	x = y = -1; return false; }
 struct Entry { std::string name; uint32_t at, size; };
 struct Map { std::string name; const uint16_t *cell[2]; const uint8_t *hit; int w, h; bool sun; };
 struct Sheet { std::string name; uint32_t tex; int bank; bool world; std::vector<uint8_t> kind; };   // kind: what each dot of the sheet is, where that doesn't depend on the map
@@ -41,9 +44,33 @@ static bool findPlace(uint32_t tex) {   // from the address of a tile sheet back
 			P.maps.push_back(m); }
 		for (size_t k = s0; k < P.sheets.size(); k++) if (P.sheets[k].world && P.sheets[k].kind.empty()) worldSheets(P.sheets[k].name.substr(0, P.sheets[k].name.rfind('_'))); return true; }
 	return false; }
+// Five tile sets looked through by eye, because castles, their towers and rows of trees can't be told apart by walls and colors alone, and some places come without walls. Our own notes:
+// which tiles lie flat, which are part flat (told by their colors), and which are the foot of a tree. The round feet of the towers have the same numbers in every castle. All the others stand up. In the last quarter, the moving tiles, it is the other way round: up = what stands up there
+struct Notes { const char *set, *flat, *part, *foot, *up; };
+static const Notes *notesOf(const std::string &set) {
+	static const Notes n[] = {
+		{ "castle1_a", "1-9 17-19 74-78 127 136-140 145 147-148 150-154 160-161 178-179 185-188 208-215 224 226-232 241-249 257-259 282 307-312 321-322 337-338 353-355 358 378-380 417 432", "349 454-456", "143 146 149 173 207 218 223 225 238-239 250", "624-720" },
+		{ "castle1_b", "9-11 74-78 104 136 257-259 275 281-282 290-291 306-312 321-322 337-338 353-354", "1-8 327-330", "", "624-720" },
+		{ "castle1_c", "9 13-14 72-78 136-140 150-154 168-170 185-186 214-218 224 230-235 250 258-259 282 290-291 306 308-311 321-322 337-338 353-355 378-380 392 417 432-434 445-447", "85-86", "", "640-720" },
+		{ "town_a", "2-7 10-14 17 20-21 26-28 48 51 64-65 70 80 82 86-88 96-97 101 103 119-123 125-126 133-134 139-141 146-147 153-154 257-264 271 273-276 278-280 291-298 307-308 311 332-333 401-404 417-418 420-421 423-426 433-435 438 440-442 449 456-458 464 471-473 480-485 495-501 505-506", "15-16 29 56 59 63 89-90 155 158-159 213 281-283 285 331 486-487 502-503 612", "24-25 71 462-463 493-494", "512 640 728 764" },
+		{ "town_b", "2-7 10-14 17 20-21 26-28 85-88 101 103 117-118 120 122-125 140-142 240-244 246-253 262 274 277-278 293-294 298 303 312-319 332 334 424-426 440-442 456-458 480-485 496-501 506", "16 29 180-181 198", "24-25 462-463 493-494", "" } };
+	for (auto &q : n) if (set == q.set) return &q; return nullptr; }
+static bool listed(const char *q, int v) { while (*q) { char *e; int a = (int)strtol(q, &e, 10), b = a; if (*e == '-') b = (int)strtol(e + 1, &e, 10); if (v >= a && v <= b) return true; q = *e ? e + 1 : e; } return false; }
+static void notedSheets(const Map &m, const std::string &fam, const Notes &N) {
+	enum { FLAT, UP, PART, FOOT, ROUND }; uint8_t cls[768], used[768] = { 0 }; for (int v = 0; v < 768; v++) { int w = v < 512 ? v : v & ~3; cls[v] = fam[0] == 'c' && listed("32-33 155-156 416 532 536", w) ? ROUND : listed(N.part, w) ? PART : listed(N.foot, w) ? FOOT : (w < 512 ? !listed(N.flat, w) : listed(N.up, w)) ? UP : FLAT; }   // moving tiles come in fours
+	for (int i = 0; i < m.w * m.h * 2; i++) if (int v = m.cell[0][i] & 0x3FF; v && v < 768) used[v] = 1;
+	std::vector<float> g(4096), u(4096), c(4096); auto rgb = [](const uint8_t *c) { return c[0] >> 4 << 8 | c[1] >> 4 << 4 | c[2] >> 4; };
+	for (int pass = 0; pass < 2; pass++) for (auto &h : P.sheets) { if (!starts(h.name, (fam + "_").c_str()) || h.bank > 2) continue; const uint8_t *pal, *px = sheetPix(h, &pal); if (!px) continue; if (pass) h.kind.assign(512 * 512, 0);
+		for (int t = 0; t < 256; t++) { int v = h.bank * 256 + t, X = t % 16 * 32, Y = t / 16 * 32; auto at = [&](int x, int y) { return pal + px[swiz(X + x, Y + y, 512)] * 4; };
+			if (!pass) { if (!used[v]) continue; float n = 1; std::fill(c.begin(), c.end(), 0.f); for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { const uint8_t *q = at(x, y); if (q[3] >= 32 && !(h.bank == 2 && bluish(q))) { c[rgb(q)]++; n++; } } if (n < 200) continue; auto &to = cls[v] == FLAT ? g : u; for (int i = 0; i < 4096; i++) to[i] = std::max(to[i], c[i] / n); continue; }
+			if (!used[v] && h.bank != 2) continue; bool wet = false; float side = v == 33 || v == 156 || v == 416 || (v & ~3) == 536 ? 0 : 31; int up[33][33] = {}, all[33][33] = {}, blue[33][33] = {};
+			for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { const uint8_t *q = at(x, y); bool full = q[3] >= 32, b = full && h.bank == 2 && bluish(q); wet |= b; bool r = full && !b && (cls[v] == UP || (cls[v] == PART && u[rgb(q)] >= g[rgb(q)]) || (cls[v] == ROUND && y < 8 + 20 * std::sqrt(std::max(0.f, 1 - (side - x) * (side - x) / 1024.f))) || (cls[v] == FOOT && y < 27 - (x - 16) * (x - 16) / 22)); auto add = [&](int (*s)[33], int k) { s[y + 1][x + 1] = k + s[y][x + 1] + s[y + 1][x] - s[y][x]; }; add(up, r); add(all, full); add(blue, b); h.kind[(Y + y) * 512 + X + x] = r ? SOLID : GROUND; }
+			if (cls[v] != PART && !wet) continue; auto sum = [](int (*s)[33], int x, int y, int d) { int x0 = std::max(0, x - d), y0 = std::max(0, y - d), x1 = std::min(32, x + d + 1), y1 = std::min(32, y + d + 1); return s[y1][x1] - s[y0][x1] - s[y1][x0] + s[y0][x0]; };
+			for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { int a = sum(all, x, y, 3), b = sum(blue, x, y, 3), r = sum(up, x, y, 3); h.kind[(Y + y) * 512 + X + x] = b * 5 > a * 2 ? WATER : r * 2 > a ? SOLID : GROUND; } } } }
 // In a town: squares that can be reached on foot are ground, and so is every tile that is common there. Tiles nobody ever walks on stand up, except for their dots in the colors of the ground
 static void townSheets(int mi, const std::string &fam) {   // fam: the tile set it is drawn with, like town_a
 	const Map &m = P.maps[mi]; P.known = mi; P.set = fam;
+	if (const Notes *N = notesOf(fam)) { notedSheets(m, fam, *N); return; }
 	if (!m.hit) {   // places that are only seen in story scenes have no walls: only the water is told apart there
 		for (auto &h : P.sheets) { if (!starts(h.name, (fam + "_").c_str()) || h.bank > 2) continue; const uint8_t *pal, *px = sheetPix(h, &pal); if (!px) continue; h.kind.assign(512 * 512, 0); if (h.bank == 2) for (int y = 0; y < 512; y++) for (int x = 0; x < 512; x++) { const uint8_t *c = pal + px[swiz(x, y, 512)] * 4; if (c[3] >= 32 && bluish(c)) h.kind[y * 512 + x] = WATER; } } return; } int n = m.w * m.h; std::vector<uint8_t> in(n); std::vector<int> q; auto free = [&](int i) { int h = m.hit[i]; return !((h & 1) && (h & 0xF0) != 0x10); };
 	// doors and ways out are borders (behind a way out is only scenery). Of the pieces of land that are left, those with two different doors count, the one with the most, and the one the hero is on

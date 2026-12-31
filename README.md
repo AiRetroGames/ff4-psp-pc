@@ -24,7 +24,7 @@ Four tables that the web page carries (map list, script lengths, world pictures,
 ## Tests
 `FF4_GAME=<folder with your disc file> bash tests/one.sh tables` and so on. They run in a hidden, silent window.
 `same.sh` compares changed games with the web tool's own (made by `web.js` in Chrome), `pl.sh` plays from save games, `pages.sh` takes pictures of every page,
-The look: `tour.js` goes to every place under the open sky, `interlude.js` and `after.js` do the other two parts, `scroll.js` with `scroll.py` checks that nothing flickers, and `memory.js`
+The look: `tour.js` goes to every place under the open sky, `interlude.js` and `after.js` do the other two parts, `places.js` photographs chosen places at chosen hours, `hero.js` walks through Mythril in The After Years (needs a spot on the world map next to it), `scroll.js` with `scroll.py` checks that nothing flickers, and `memory.js`
 (with `var LOOK='on'` or `'off'` in front) writes the game's memory to files after each step of the same play, so that both can be compared.
 `inside.cpp` looks for pieces of the game in the finished program (`dump.js` unpacks the game for it).
 

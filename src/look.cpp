@@ -70,7 +70,7 @@ template <class F> static void shape(const Quad &q, F put) {
 // Where the map stands: the tiles on the screen fit the map in one place only (the square of the hero decides where the land repeats itself)
 static struct { uint32_t base; int map; int cx, cy; } C;
 static bool findMap(int ox, int oy, const std::vector<int> &pick, float *fit) {   // ox, oy: how far the squares are off the corner of the screen
-	int n = (int)pick.size(); if (n < 12) return false; int may = n / 5; int hx = *(int16_t *)ram(0x08C4F5F8, 2), hy = *(int16_t *)ram(0x08C4F5FA, 2);
+	int n = (int)pick.size(); if (n < 12) return false; int may = n / 5; int hx, hy; heroAt(hx, hy);
 	auto test = [&](const Map &m, int cx, int cy, int limit) { int bad = 0, off = 0; for (int i : pick) { const Quad &q = g_q[i]; int x = cx + ((int)lroundf(q.v[0].x) - ox) / 32, y = cy + ((int)lroundf(q.v[0].y) - oy) / 32, v = P.sheets[q.sheet].bank * 256 + (int)lroundf(q.v[0].v / 32) * 16 + (int)lroundf(q.v[0].u / 32); int at = y * m.w + x;
 		if (x < 0 || y < 0 || x >= m.w || y >= m.h) { if (++off > n * 2 / 3) return n; } else if ((m.cell[0][at] & 0x3FF) != v && (m.cell[1][at] & 0x3FF) != v && ++bad > limit) return bad; } return bad; };   // what is drawn past the edge of the map says nothing
 	int bm = -1, bx = 0, by = 0, bb = may + 1; float bd = 1e9;
@@ -86,8 +86,7 @@ static void drawScene(Pic &p) {   // everything up to the game's fade, now that 
 	if (first < 0) return; p.scene = true; p.world = world; { const std::string &n = P.sheets[g_q[first].sheet].name; if (starts(n, "ship_e") || (p.clouds && starts(n, "ship_a"))) p.own = true; } const Map *m = nullptr;
 	if (world) { p.sun = starts(P.sheets[g_q[first].sheet].name, "wm_earth"); strcpy(p.name, "world"); }
 	else { const Vert &a = g_q[first].v[0]; ox = ((int)lroundf(a.x) % 32 + 32) % 32; oy = ((int)lroundf(a.y) % 32 + 32) % 32; if (findMap(ox, oy, pick, &p.fit)) { m = &P.maps[C.map]; p.sun = m->sun; p.cx = C.cx * 32.f - ox; p.cy = C.cy * 32.f - oy; snprintf(p.name, sizeof p.name, "%s", m->name.c_str()); } }
-	if (!p.sun) return; memset(p.k, FAR, sizeof p.k); if (m) { const std::string &n = P.sheets[g_q[first].sheet].name; std::string fam = n.substr(0, n.rfind('_')); if (P.known != C.map || P.set != fam) townSheets(C.map, fam); } float best = 1e9; float wantX = 224, wantY = 124; bool sure = true; if (m) { int hx, hy; if ((sure = heroAt(hx, hy))) { wantX = hx * 32 - p.cx; wantY = hy * 32 - p.cy - 4; } }
-	static struct { int map; uint32_t base; float x, y; } last = { -1, 0, 0, 0 }; std::vector<std::pair<float, float>> men;   // where that isn't known: the one in the middle of the picture, followed from there on
+	if (!p.sun) return; memset(p.k, FAR, sizeof p.k); if (m) { const std::string &n = P.sheets[g_q[first].sheet].name; std::string fam = n.substr(0, n.rfind('_')); if (P.known != C.map || P.set != fam) townSheets(C.map, fam); } float best = 1e9; float wantX = 224, wantY = 124; if (m) { int hx, hy, fx, fy; if (heroAt(hx, hy, &fx, &fy)) { wantX = fx - p.cx; wantY = fy - p.cy - 4; } }
 	bool folk = false; uint8_t *K = p.k; std::vector<std::pair<float, float>> tops;
 	for (Quad &q : g_q) {
 		if (q.sheet >= 0) { const Sheet &s = P.sheets[q.sheet]; const uint8_t *pal, *px = sheetPix(s, &pal); if (!px) continue;
@@ -97,8 +96,7 @@ static void drawScene(Pic &p) {   // everything up to the game's fade, now that 
 			if (s.kind.empty()) continue; shape(q, [&](int x, int y, float u, float v) { int a = (int)u & 511, b = (int)v & 511; if (pal[px[swiz(a, b, 512)] * 4 + 3] >= 64) K[y * W + x] = folk ? (uint8_t)SOLID : s.kind[b * 512 + a]; }); continue; }
 		if (q.sheet == -1) { folk = true; float mx = (q.v[0].x + q.v[3].x) / 2, my = (q.v[0].y + q.v[3].y) / 2; if ((q.col >> 24) < 0xA0) { tops.push_back({ mx, my }); continue; }   // the game's own shadow and mirror picture under a person
 			float lowest = 1e9; for (auto &t : tops) if (fabsf(t.first - mx) < 14 && t.second - my > -12) lowest = std::min(lowest, t.second - my); bool fly = world && lowest > 26 && lowest < 120;   // its own shadow is far below it: an airship
-			shape(q, [&](int x, int y, float u, float v) { if (alphaAt(q.t, (int)floorf(u), (int)floorf(v)) >= 96) K[y * W + x] = (uint8_t)(fly ? FLYER : ACTOR); }); men.push_back({ mx, my }); float x = std::min(q.v[0].x, q.v[3].x), y = std::min(q.v[0].y, q.v[3].y), d = fabsf(x - wantX) + fabsf(y - wantY); if (d < best) { best = d; p.hx = (q.v[0].x + q.v[3].x) / 2; p.hy = (q.v[0].y + q.v[3].y) / 2; } } }
-	if (!sure) { bool known = last.map == C.map && last.base == C.base; best = 1e9; for (int pass = 0; pass < 3 && best > 500; pass++) if (pass != 1 || known) for (auto &a : men) { float d = pass != 1 ? fabsf(a.first - 240) + fabsf(a.second - 140) : fabsf(a.first + p.cx - last.x) + fabsf(a.second + p.cy - last.y); if (d < (pass == 0 ? 5 : pass == 1 ? 24 : 14) && d < best) { best = d; p.hx = a.first; p.hy = a.second; } } if (best < 60) last = { C.map, C.base, p.hx + p.cx, p.hy + p.cy }; else last.map = -1; }
+			shape(q, [&](int x, int y, float u, float v) { if (alphaAt(q.t, (int)floorf(u), (int)floorf(v)) >= 96) K[y * W + x] = (uint8_t)(fly ? FLYER : ACTOR); }); float x = std::min(q.v[0].x, q.v[3].x), y = std::min(q.v[0].y, q.v[3].y), d = fabsf(x - wantX) + fabsf(y - wantY); if (d < best) { best = d; p.hx = (q.v[0].x + q.v[3].x) / 2; p.hy = (q.v[0].y + q.v[3].y) / 2; } } }
 	p.hero = best < 60; for (int i = 1; i < p.rows; i++) for (int j = i; j && p.ry[j] < p.ry[j - 1]; j--) { std::swap(p.ry[j], p.ry[j - 1]); std::swap(p.rw[j], p.rw[j - 1]); }
 }
 
