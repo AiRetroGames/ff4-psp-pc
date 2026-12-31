@@ -1,7 +1,7 @@
 # The program's scripts, font and icon as C arrays: assets.py <out.h> <out.ico> (after Tecmo Super Bowl PC's assets.py)
 import os, struct, sys, zlib
 from nocomment import strip   # the notes in the scripts are for the people who read the source
-D = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); files = [f'app/{n}.js' for n in 'prelude logic/eng logic/dom logic/tool draw state look quick guide pages'.split()]
+D = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); files = [f'app/{n}.js' for n in 'prelude logic/eng logic/dom logic/tool draw state quick guide pages'.split()]
 def arr(name, b): return f'static const unsigned char {name}[] = {{' + ','.join(map(str, b)) + ',0};\n'
 def icon():   # our own: a deep blue tile with a white crystal, 64 x 64
     n = 64; rows = b''

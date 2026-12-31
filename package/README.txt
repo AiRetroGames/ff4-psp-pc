@@ -1,4 +1,4 @@
-FINAL FANTASY IV COMPLETE COLLECTION PC 1.1.1
+FINAL FANTASY IV COMPLETE COLLECTION PC 1.2.0
 =============================================
 Start Final Fantasy IV Complete Collection.exe. The first time it asks for your own disc file: Final Fantasy IV: The Complete
 Collection for the PSP, US version (.iso, 880,771,072 bytes). It is only read, never changed and never sent anywhere.
@@ -7,7 +7,6 @@ Keys       Arrows = walk   X = Cross   Z = Circle   A = Square   S = Triangle   
            Right Shift = Select   I J K L = the stick.   Change them under Controls. A controller works too.
 In the game  Cross talks, opens and says OK. Circle goes back. Triangle opens the menu.
 Program    Esc = the pages with every option    F4 = place and square    F6 / F7 = save your spot / go back to it
-           F9 = HD graphics    F8 = sun, moon and shadows (both off until you want them, also under Options, Video)
            F11 = full screen    Tab = faster    P = pause    M = mute
            Both sticks of a controller together (L3 + R3) = quick menu
 

@@ -43,76 +43,8 @@ index 5fd1c2d..80440f9 100644
  
  	MountFileSystems();
  
-diff --git a/GPU/Common/DrawEngineCommon.cpp b/GPU/Common/DrawEngineCommon.cpp
-index 1298d5b..e25f16f 100644
---- a/GPU/Common/DrawEngineCommon.cpp
-+++ b/GPU/Common/DrawEngineCommon.cpp
-@@ -1458,7 +1458,12 @@ void DrawEngineCommon::SkipPrim(GEPrimitiveType prim, int vertexCount, const Ver
- }
- 
- // vertTypeID is the vertex type but with the UVGen mode smashed into the top bits.
-+// FF4 PC: tells the program what is drawn where, for the light of the sun. Null = off.
-+void (*g_drawHook)(const void *verts, const void *inds, int prim, int count, const VertexDecoder *dec, uint32_t vtype) = nullptr;
-+
- bool DrawEngineCommon::SubmitPrim(const void *verts, const void *inds, GEPrimitiveType prim, int vertexCount, const VertexDecoder *dec, u32 vertTypeID, bool clockwise, int *bytesRead, ClipInfoFlags clipInfoFlags) {
-+	if (g_drawHook)
-+		g_drawHook(verts, inds, (int)prim, vertexCount, dec, vertTypeID);
- 	const GEPrimitiveType realPrim = prim != GE_PRIM_KEEP_PREVIOUS ? prim : (prevPrim_ == GE_PRIM_INVALID ? GE_PRIM_POINTS : prevPrim_);
- 	const int expanded = ExpandedVertexCount(realPrim, vertexCount);
- 	if (expanded > VERTEX_BUFFER_MAX) {
-diff --git a/GPU/GPUCommonHW.cpp b/GPU/GPUCommonHW.cpp
-index e8483de..6132ba3 100644
---- a/GPU/GPUCommonHW.cpp
-+++ b/GPU/GPUCommonHW.cpp
-@@ -876,6 +876,8 @@ static DrawnBounds ScissorBounds() {
- 	return DrawnBounds{ gstate.getScissorX1(), gstate.getScissorY1(), gstate.getScissorX2() + 1, gstate.getScissorY2() + 1 };
- }
- 
-+extern void (*g_drawHook)(const void *, const void *, int, int, const VertexDecoder *, uint32_t);   // FF4 PC, see DrawEngineCommon.cpp. It only looks: the draws are joined and timed the same with and without it
-+
- void GPUCommonHW::Execute_Prim(u32 op, u32 diff) {
- 	// This drives all drawing. All other state we just buffer up, then we apply it only
- 	// when it's time to draw. As most PSP games set state redundantly ALL THE TIME, this is a huge optimization.
-@@ -1144,6 +1146,14 @@ void GPUCommonHW::Execute_Prim(u32 op, u32 diff) {
- 				if (!commandsExecuted) {
- 					goto bail;
- 				}
-+				if (g_drawHook) {
-+					const u8 *at = (const u8 *)Memory::GetPointerUnchecked(gstate_c.vertexAddr);
-+					for (int i = 0; i < commandsExecuted; i++) {
-+						const u32 one = src[i];
-+						g_drawHook(at, nullptr, (one >> 16) & 7, one & 0xFFFF, decoder, vertTypeID);
-+						at += (one & 0xFFFF) * decoder->VertexSize();
-+					}
-+				}
- 				src += commandsExecuted - 1;
- 				gstate_c.vertexAddr += bytesRead;
- 				totalVertCount += count;
-diff --git a/libretro/LibretroGLCoreContext.h b/libretro/LibretroGLCoreContext.h
-index 3961a3d..d5f3d58 100644
---- a/libretro/LibretroGLCoreContext.h
-+++ b/libretro/LibretroGLCoreContext.h
-@@ -1,5 +1,6 @@
- #pragma once
- 
-+#include <atomic>
- #include "Common/GPU/OpenGL/GLCommon.h"
- #include "libretro/LibretroGraphicsContext.h"
- #include "Common/GPU/OpenGL/GLRenderManager.h"
-@@ -19,7 +20,10 @@ class LibretroGLCoreContext : public LibretroHWRenderContext {
- 	bool ThreadFrame() override {
- 		extern GLuint g_defaultFBO;
- 		g_defaultFBO = hw_render_.get_current_framebuffer();
--		return renderManager_->ThreadFrame();
-+		extern std::atomic<int> g_framesShown;   // our addition, see libretro.cpp
-+		if (!renderManager_->ThreadFrame()) return false;
-+		g_framesShown++;
-+		return true;
- 	}
- 
- 	void ThreadStart() override { renderManager_->ThreadStart(draw_); }
 diff --git a/libretro/libretro.cpp b/libretro/libretro.cpp
-index 2bc9921..885389a 100644
+index 2bc9921..ffb91a0 100644
 --- a/libretro/libretro.cpp
 +++ b/libretro/libretro.cpp
 @@ -1234,6 +1234,8 @@ static const struct retro_controller_info ports[] =
@@ -138,28 +70,3 @@ index 2bc9921..885389a 100644
  
     g_threadManager.Init(cpu_info.num_cores, cpu_info.logical_cpu_count);
  
-@@ -1453,6 +1460,9 @@ void Libretro::GetFrameSize(unsigned *width, unsigned *height)
- 
- unsigned retro_api_version(void) { return RETRO_API_VERSION; }
- 
-+// our addition: counts frames, so what was seen while a frame was made can be matched to the moment it is shown
-+void (*g_frameHook)(int) = nullptr; std::atomic<int> g_framesShown(0), g_framesMade(0);
-+
- namespace Libretro {
-    bool useEmuThread = false;
-    std::atomic<EmuThreadState> emuThreadState(EmuThreadState::DISABLED);
-@@ -1484,11 +1494,14 @@ namespace Libretro {
- 
-       if (gpu) {
-          gpu->EndHostFrame();
-+         if (g_frameHook) g_frameHook(g_framesMade + 1);
-          if (draw) {
-             gpu->PrepareCopyDisplayToOutput(displayLayoutConfig);
-          }
-       }
- 
-+      g_framesMade++;
-+
-       // gotta do the backbuffer bind somewhere.
-       using namespace Draw;
-       if (draw) {

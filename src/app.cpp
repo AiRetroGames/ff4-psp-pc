@@ -25,7 +25,6 @@ extern "C" {
 #include "stb_image.h"
 #include "imstb_truetype.h"
 #include "psp.h"
-#include "look.h"
 #include "disc.h"
 #include "fast.h"
 #include "host.h"
@@ -240,7 +239,7 @@ FN(u_page) {   // page(top): a window over everything under the menu bar; false 
 FN(u_endPage) { ImGui::End(); return JS_UNDEFINED; }
 
 // ---------- the picture of the game: the PSP's picture goes through a small program on the video card (the screen filter) into a picture as large as the window needs
-enum { F_SHARP, F_SMOOTH, F_LINES, F_CRT, F_CABLE, F_MONO, F_HD, F_COUNT };
+enum { F_SHARP, F_SMOOTH, F_LINES, F_CRT, F_CABLE, F_MONO, F_COUNT };
 #define GLF(X) X(PFNGLGENFRAMEBUFFERSPROC, GenFramebuffers) X(PFNGLBINDFRAMEBUFFERPROC, BindFramebuffer) X(PFNGLFRAMEBUFFERTEXTURE2DPROC, FramebufferTexture2D) X(PFNGLCREATESHADERPROC, CreateShader) X(PFNGLSHADERSOURCEPROC, ShaderSource) X(PFNGLCOMPILESHADERPROC, CompileShader) \
   X(PFNGLGETSHADERIVPROC, GetShaderiv) X(PFNGLGETSHADERINFOLOGPROC, GetShaderInfoLog) X(PFNGLCREATEPROGRAMPROC, CreateProgram) X(PFNGLATTACHSHADERPROC, AttachShader) X(PFNGLLINKPROGRAMPROC, LinkProgram) X(PFNGLGETPROGRAMIVPROC, GetProgramiv) X(PFNGLUSEPROGRAMPROC, UseProgram) \
   X(PFNGLGETUNIFORMLOCATIONPROC, GetUniformLocation) X(PFNGLUNIFORM1IPROC, Uniform1i) X(PFNGLUNIFORM2FPROC, Uniform2f) X(PFNGLGENVERTEXARRAYSPROC, GenVertexArrays) X(PFNGLBINDVERTEXARRAYPROC, BindVertexArray) X(PFNGLACTIVETEXTUREPROC, ActiveTexture) X(PFNGLBINDSAMPLERPROC, BindSampler)
@@ -248,7 +247,7 @@ enum { F_SHARP, F_SMOOTH, F_LINES, F_CRT, F_CABLE, F_MONO, F_HD, F_COUNT };
 GLF(X)
 #undef X
 static const char kVert[] = "#version 330 core\nout vec2 uv; void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); uv = p; gl_Position = vec4(p * 2.0 - 1.0, 0, 1); }";
-// One program for all filters. 'src' is the PSP's picture (480 x 272, or a whole number of times that), or for HD the picture that is cut already
+// One program for all filters. 'src' is the PSP's picture (480 x 272, or a whole number of times that)
 static const char kFrag[] = R"(#version 330 core
 in vec2 uv; out vec4 o; uniform sampler2D src; uniform int kind; uniform vec2 size, outs;   // size: the PSP's own dots, outs: the picture made
 const float PI = 3.14159265;
@@ -263,56 +262,19 @@ vec3 tv(vec2 p) {   // a beam of light for every line of dots, seen through a ma
   float per = outs.y / size.y, b = max(max(c.r, c.g), c.b), wide = mix(0.30, 0.46, b), beam = per < 2.0 ? 1.0 : mix(1.0, exp(-f * f / (wide * wide)), min(1.0, per - 1.6)); c = pow(c, vec3(1.1)) * beam * 1.22;
   if (kind != 5 && per >= 2.5) { float m = mod(gl_FragCoord.x, 3.0); c *= vec3(m < 1.0 ? 1.12 : 0.9, m >= 1.0 && m < 2.0 ? 1.12 : 0.9, m >= 2.0 ? 1.12 : 0.9); }
   return min(c, 1.0); }
-vec3 hd(vec2 p) { vec2 d = 0.25 / outs; return (soft(p + d) + soft(p - d) + soft(p + vec2(d.x, -d.y)) + soft(p + vec2(-d.x, d.y))) / 4.0; }
-void main() { vec2 p = vec2(uv.x, uv.y); vec3 c = kind == 0 ? sharp(p) : kind == 1 ? catmull(p) : kind == 6 ? hd(p) : kind == 2 ? sharp(p) : tv(p); if (kind == 2 && outs.y >= size.y * 1.9) { float f = fract(p.y * size.y); c *= f > 0.68 ? 0.62 : 1.0; } o = vec4(c, 1); }
+void main() { vec2 p = vec2(uv.x, uv.y); vec3 c = kind == 0 ? sharp(p) : kind == 1 ? catmull(p) : kind == 2 ? sharp(p) : tv(p); if (kind == 2 && outs.y >= size.y * 1.9) { float f = fract(p.y * size.y); c *= f > 0.68 ? 0.62 : 1.0; } o = vec4(c, 1); }
 )";
-// HD: finds the slanted edges between the big pixels and cuts them smooth; done twice, so the picture gets four times as large (the edge rule of Hyllian's xBR). Every dot made is one corner of a dot of 'src'
-static const char kCut[] = R"(#version 330 core
-out vec4 o; uniform sampler2D src; uniform vec2 size;
-ivec3 at(ivec2 p) { p = clamp(p, ivec2(0), ivec2(size) - 1); return ivec3(textureLod(src, vec2(float(p.x) + 0.5, size.y - float(p.y) - 0.5) / size, 0.0).rgb * 255.0 + 0.5); }
-ivec3 lum(ivec3 c) { int l = (77 * c.r + 150 * c.g + 29 * c.b) >> 8; return ivec3(l, c.b - l, c.r - l); }
-int d(ivec3 a, ivec3 b) { ivec3 q = abs(a - b); return 3 * q.x + q.y + q.z; }
-ivec3 half2(ivec3 a, ivec3 b) { return (a + b) >> 1; }
-void main() {
-  ivec2 P = ivec2(int(gl_FragCoord.x), int(size.y) * 2 - 1 - int(gl_FragCoord.y)), e = P / 2, s = (P & 1) * 2 - 1, X = s.x == s.y ? ivec2(s.x, 0) : ivec2(0, s.y), Y = s.x == s.y ? ivec2(0, s.y) : ivec2(s.x, 0);
-  ivec3 cE = at(e), cF = at(e + X), cH = at(e + Y), r = cE;
-  if (cF != cE && cH != cE) { ivec3 E = lum(cE), F = lum(cF), H = lum(cH), I = lum(at(e + X + Y)), G = lum(at(e - X + Y)), C = lum(at(e + X - Y));
-    int one = 4 * d(H, F) + d(E, C) + d(E, G) + d(I, lum(at(e + Y + Y))) + d(I, lum(at(e + X + X))), two = 4 * d(E, I) + d(H, lum(at(e - X))) + d(H, lum(at(e + X + Y + Y))) + d(F, lum(at(e + X + X + Y))) + d(F, lum(at(e - Y)));
-    if (one < two) { ivec3 c = d(E, F) <= d(E, H) ? cF : cH; r = one * 2 < two ? half2(half2(cE, c), c) : half2(cE, c); } }
-  o = vec4(vec3(r) / 255.0, 1); }
-)";
-// The light of look.cpp on the finished picture. By the moon, what has no blue of its own gets some, and what is very bright gets less
-static const char kLight[] = R"(#version 330 core
-in vec2 uv; out vec4 o; uniform sampler2D src, light;
-void main() {
-  vec3 c = texture(src, uv).rgb; vec2 p = vec2(uv.x, 1.0 - uv.y) * vec2(480, 272), t = p - 0.5, f = fract(t); ivec2 i = ivec2(floor(t)); const ivec2 top = ivec2(479, 271);
-  if (texelFetch(light, clamp(ivec2(p), ivec2(0), top), 0).a > 0.5) { o = vec4(c, 1); return; }   // windows and text: sharp edges, no light
-  vec3 l = vec3(0); float w = 0.0; for (int k = 0; k < 4; k++) { ivec2 q = ivec2(k & 1, k >> 1); vec4 v = texelFetch(light, clamp(i + q, ivec2(0), top), 0); float g = (q.x == 1 ? f.x : 1.0 - f.x) * (q.y == 1 ? f.y : 1.0 - f.y) * (1.0 - v.a); l += v.rgb * g; w += g; }
-  l = l / max(w, 0.0001) * (65535.0 / 32768.0); float m = max(l.b - l.r, 0.0); vec3 z = c * l; z.b += max(c.r + 2.0 * c.g - 3.0 * c.b, 0.0) * m * 0.25; z -= z * z * m * 0.5; o = vec4(z, 1); }
-)";
-static GLuint g_prog, g_cutProg, g_litProg, g_vao, g_fbo; struct Made { GLuint t; int w, h; }; static Made g_mk, g_cut1, g_cut2, g_lit; static GLuint g_lightTex; static bool g_lightNew, g_lightOn; static GLint g_uK, g_uS, g_uO, g_uC;
+static GLuint g_prog, g_vao, g_fbo, g_made; static GLint g_uK, g_uS, g_uO; static int g_madeW, g_madeH;
 static bool glStart() {
 #define X(T, N) if (!(g##N = (T)SDL_GL_GetProcAddress("gl" #N))) return false;
   GLF(X)
 #undef X
-  auto program = [](const char *frag) -> GLuint { const char *src[2] = { kVert, frag }; GLuint p = gCreateProgram(); for (int i = 0; i < 2; i++) { GLuint s = gCreateShader(i ? GL_FRAGMENT_SHADER : GL_VERTEX_SHADER); gShaderSource(s, 1, &src[i], NULL); gCompileShader(s); GLint ok = 0; gGetShaderiv(s, GL_COMPILE_STATUS, &ok); if (!ok) { char b[2000]; gGetShaderInfoLog(s, sizeof b, NULL, b); fprintf(stderr, "filter: %s\n", b); return 0; } gAttachShader(p, s); }
-    gLinkProgram(p); GLint ok = 0; gGetProgramiv(p, GL_LINK_STATUS, &ok); return ok ? p : 0; };
-  g_prog = program(kFrag); g_cutProg = program(kCut); g_litProg = program(kLight); if (!g_prog || !g_cutProg || !g_litProg) return false; g_uK = gGetUniformLocation(g_prog, "kind"); g_uS = gGetUniformLocation(g_prog, "size"); g_uO = gGetUniformLocation(g_prog, "outs"); g_uC = gGetUniformLocation(g_cutProg, "size"); gUseProgram(g_litProg); gUniform1i(gGetUniformLocation(g_litProg, "light"), 1); gUseProgram(0); gGenVertexArrays(1, &g_vao); gGenFramebuffers(1, &g_fbo); return true; }
-static void into(Made &m, int w, int h) {   // the next drawing goes into this picture
-  if (!m.t || m.w != w || m.h != h) { if (!m.t) glGenTextures(1, &m.t); glBindTexture(GL_TEXTURE_2D, m.t); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL); for (GLenum p : { GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER }) glTexParameteri(GL_TEXTURE_2D, p, GL_LINEAR); for (GLenum p : { GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T }) glTexParameteri(GL_TEXTURE_2D, p, GL_CLAMP_TO_EDGE); m.w = w; m.h = h; }
-  gFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m.t, 0); glViewport(0, 0, w, h); }
-static bool lightMap() {   // the light for the frame that is shown now, as a small picture on the video card
-  if (!look_lit()) { g_lightOn = false; return false; }
-  if (g_lightNew) { g_lightNew = false; g_lightOn = look_make(); if (g_lightOn) { bool first = !g_lightTex; if (first) glGenTextures(1, &g_lightTex); glBindTexture(GL_TEXTURE_2D, g_lightTex); if (first) { glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16, 480, 272, 0, GL_RGBA, GL_UNSIGNED_SHORT, NULL); for (GLenum p : { GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER }) glTexParameteri(GL_TEXTURE_2D, p, GL_NEAREST); } glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 480, 272, GL_RGBA, GL_UNSIGNED_SHORT, look_map()); } }
-  return g_lightOn; }
-static GLuint filtering(int kind, int w, int h);
-static GLuint filtered(int kind, int w, int h) { if (!g_test) return filtering(kind, w, h); glFinish(); Uint64 t = SDL_GetPerformanceCounter(); GLuint r = filtering(kind, w, h); glFinish(); look_cost(2, (SDL_GetPerformanceCounter() - t) * 1000. / SDL_GetPerformanceFrequency()); return r; }
-static GLuint filtering(int kind, int w, int h) {
-  int tw, th; GLuint t = psp_texture(&tw, &th); bool lit = lightMap(); gBindFramebuffer(GL_FRAMEBUFFER, g_fbo); glDisable(GL_BLEND); glDisable(GL_SCISSOR_TEST); glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); gActiveTexture(GL_TEXTURE0); gBindSampler(0, 0); gBindVertexArray(g_vao);
-  if (kind == F_HD) { gUseProgram(g_cutProg); into(g_cut1, 960, 544); glBindTexture(GL_TEXTURE_2D, t); gUniform2f(g_uC, 480, 272); glDrawArrays(GL_TRIANGLES, 0, 3); into(g_cut2, 1920, 1088); glBindTexture(GL_TEXTURE_2D, g_cut1.t); gUniform2f(g_uC, 960, 544); glDrawArrays(GL_TRIANGLES, 0, 3); t = g_cut2.t; }
-  into(g_mk, w, h); glBindTexture(GL_TEXTURE_2D, t); gUseProgram(g_prog); gUniform1i(g_uK, kind); gUniform2f(g_uS, 480, 272); gUniform2f(g_uO, (float)w, (float)h); glDrawArrays(GL_TRIANGLES, 0, 3); GLuint r = g_mk.t;
-  if (lit) { into(g_lit, w, h); gUseProgram(g_litProg); gActiveTexture(GL_TEXTURE0 + 1); gBindSampler(1, 0); glBindTexture(GL_TEXTURE_2D, g_lightTex); gActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, g_mk.t); glDrawArrays(GL_TRIANGLES, 0, 3); gActiveTexture(GL_TEXTURE0 + 1); glBindTexture(GL_TEXTURE_2D, 0); gActiveTexture(GL_TEXTURE0); r = g_lit.t; }
-  gBindVertexArray(0); gUseProgram(0); gBindFramebuffer(GL_FRAMEBUFFER, 0); return r; }
+  const char *src[2] = { kVert, kFrag }; g_prog = gCreateProgram(); for (int i = 0; i < 2; i++) { GLuint s = gCreateShader(i ? GL_FRAGMENT_SHADER : GL_VERTEX_SHADER); gShaderSource(s, 1, &src[i], NULL); gCompileShader(s); GLint ok = 0; gGetShaderiv(s, GL_COMPILE_STATUS, &ok); if (!ok) { char b[2000]; gGetShaderInfoLog(s, sizeof b, NULL, b); fprintf(stderr, "filter: %s\n", b); return false; } gAttachShader(g_prog, s); }
+  gLinkProgram(g_prog); GLint ok = 0; gGetProgramiv(g_prog, GL_LINK_STATUS, &ok); if (!ok) return false; g_uK = gGetUniformLocation(g_prog, "kind"); g_uS = gGetUniformLocation(g_prog, "size"); g_uO = gGetUniformLocation(g_prog, "outs"); gGenVertexArrays(1, &g_vao); gGenFramebuffers(1, &g_fbo); return true; }
+static GLuint filtered(int kind, int w, int h) {
+  int tw, th; GLuint t = psp_texture(&tw, &th); if (!g_made || g_madeW != w || g_madeH != h) { if (!g_made) glGenTextures(1, &g_made); glBindTexture(GL_TEXTURE_2D, g_made); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL); for (GLenum p : { GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER }) glTexParameteri(GL_TEXTURE_2D, p, GL_LINEAR); for (GLenum p : { GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T }) glTexParameteri(GL_TEXTURE_2D, p, GL_CLAMP_TO_EDGE); g_madeW = w; g_madeH = h; }
+  gBindFramebuffer(GL_FRAMEBUFFER, g_fbo); gFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, g_made, 0); glViewport(0, 0, w, h); glDisable(GL_BLEND); glDisable(GL_SCISSOR_TEST); glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE);
+  gActiveTexture(GL_TEXTURE0); gBindSampler(0, 0); glBindTexture(GL_TEXTURE_2D, t); gUseProgram(g_prog); gUniform1i(g_uK, kind); gUniform2f(g_uS, 480, 272); gUniform2f(g_uO, (float)w, (float)h); gBindVertexArray(g_vao); glDrawArrays(GL_TRIANGLES, 0, 3); gBindVertexArray(0); gUseProgram(0); gBindFramebuffer(GL_FRAMEBUFFER, 0); return g_made; }
 // a picture tube: the glass bulges a little and the corners are darker
 static void tube(ImTextureID t, ImVec2 p0, ImVec2 p1) {
   const int NX = 48, NY = 32; ImDrawList *dl = ImGui::GetWindowDrawList(); dl->PushTexture(ImTextureRef(t)); dl->PrimReserve(NX * NY * 6, (NX + 1) * (NY + 1)); unsigned i0 = dl->_VtxCurrentIdx;
@@ -332,7 +294,6 @@ FN(u_game) {   // game(filter, shape 0 as on the PSP 1 fill the window 2 whole p
 static bool g_testMouse; static SDL_AudioDeviceID g_audio; static int g_volume = 100; static double g_level; static bool g_run; static int g_speed = 1; static int g_gameState = PSP_DEAD; static long g_gameFrames; static PspSetup g_setup;
 struct CoreGl { CoreGl() { SDL_GL_MakeCurrent(g_win, g_coreGl); } ~CoreGl() { glFlush(); SDL_GL_MakeCurrent(g_win, g_gl); } };
 static void gameRun(int n, uint32_t b, float ax, float ay) {
-  if (n) g_lightNew = true;
   static std::vector<int16_t> s; double sum = 0; size_t cnt = 0; { CoreGl g; for (int i = 0; i < n; i++) { int r = psp_frame(b, ax, ay); if (r == PSP_RUNNING) g_gameFrames++; if (r != g_gameState) { g_gameState = r; if (r == PSP_RUNNING) g_shown = true; }
     psp_sound(s); if (g_test) { for (int16_t v : s) sum += (double)v * v; cnt += s.size(); } if (g_volume != 100) for (auto &v : s) v = (int16_t)(v * g_volume / 100); if (g_audio && !g_test && !s.empty() && SDL_GetQueuedAudioSize(g_audio) <= 735 * 4 * 7) SDL_QueueAudio(g_audio, s.data(), (Uint32)s.size() * 2); } } if (cnt) g_level = sqrt(sum / cnt); }
 static void gameClose() { if (!psp_isopen()) return; for (int i = 0; i < 2000 && g_gameState == PSP_BOOTING; i++) gameRun(1, 0, 0, 0); CoreGl g; psp_close(); g_gameState = PSP_DEAD; g_shown = false; if (g_audio) SDL_ClearQueuedAudio(g_audio); }
@@ -347,12 +308,6 @@ FN(h_stop) { gameClose(); return JS_UNDEFINED; }
 FN(h_isOn) { return JS_NewBool(c, psp_isopen() && g_gameState != PSP_DEAD); }
 FN(h_ready) { return JS_NewBool(c, g_gameState == PSP_RUNNING); }   // past the start: spots can be loaded
 FN(h_over) { CoreGl g; g_setup.over = extents(c, a[0]); psp_over(g_setup.over); return JS_UNDEFINED; }
-FN(h_light) { look_light(STR(0).c_str()); return JS_UNDEFINED; }   // light(mode): off, cycle, day, clock
-FN(h_hour) { if (n > 0) look_hour(NUM(0, 9)); return JS_NewFloat64(c, look_hourNow()); }
-FN(h_lightSay) { return jstr(c, look_say()); }
-FN(h_raw) {   // tests: raw(file, kinds?): the PSP's picture as it is, or what the light thinks each dot is
-  if (YES(1)) { FILE *f = fopen(STR(0).c_str(), "wb"); if (f) { fprintf(f, "P5\n480 272\n255\n"); fwrite(look_kinds(), 1, 480 * 272, f); fclose(f); } return JS_UNDEFINED; }
-  std::vector<uint8_t> v; int w = 0, h = 0; { CoreGl g; psp_pixels(v, &w, &h); } FILE *f = fopen(STR(0).c_str(), "wb"); if (f) { fprintf(f, "P6\n%d %d\n255\n", w, h); fwrite(v.data(), 1, v.size(), f); fclose(f); } return JS_UNDEFINED; }
 FN(h_scale) { g_setup.scale = ImClamp((int)NUM(0, 2), 1, 8); char b[32]; snprintf(b, sizeof b, "%dx%d", 480 * g_setup.scale, 272 * g_setup.scale); psp_option("ppsspp_internal_resolution", b); return JS_UNDEFINED; }
 FN(h_run) { g_run = YES(0); return JS_UNDEFINED; }
 FN(h_volume) { g_volume = (int)NUM(0, 100); return JS_UNDEFINED; }
@@ -531,9 +486,7 @@ FN(h_virtualPad) { static SDL_Joystick *j; if (!g_test) return JS_UNDEFINED; if 
 
 // (tests) mouse(x, y, buttons 1 left 2 right, wheel, ctrl): moves the menus' mouse, in window dots
 FN(h_mouse) { if (!g_test) return JS_UNDEFINED; ImGuiIO &io = ImGui::GetIO(); g_mouseMoved = SDL_GetTicks64(); g_testMouse = true; io.AddMousePosEvent((float)NUM(0, 0), (float)NUM(1, 0)); int b = (int)NUM(2, 0); io.AddMouseButtonEvent(0, b & 1); io.AddMouseButtonEvent(1, b >> 1 & 1); if (NUM(3, 0)) io.AddMouseWheelEvent(0, (float)NUM(3, 0)); io.AddKeyEvent(ImGuiMod_Ctrl, YES(4)); return JS_UNDEFINED; }
-FN(h_costs) { return jstr(c, look_costs()); }   // tests
-FN(h_ramOut) { look_dump(STR(0).c_str()); return JS_UNDEFINED; }   // tests: the game's memory at the end of the frame five from now
-static const Def kHost[] = { { "ramOut", h_ramOut }, { "costs", h_costs }, { "light", h_light }, { "hour", h_hour }, { "lightSay", h_lightSay }, { "raw", h_raw }, { "mouse", h_mouse }, { "virtualPad", h_virtualPad }, { "padUi", h_padUi }, { "navKey", h_navKey }, { "navAt", h_navAt }, { "tex", h_tex }, { "map", h_map }, { "scan", h_scan }, { "closest", h_closest }, { "votes", h_votes }, { "cut", h_cut }, { "near", h_near }, { "blit", h_blit }, { "textMask", h_textMask }, { "hasTex", h_hasTex }, { "dropTex", h_dropTex }, { "boot", h_boot }, { "reset", h_reset }, { "isOn", h_isOn }, { "run", h_run }, { "stop", h_stop }, { "ready", h_ready }, { "over", h_over }, { "scale", h_scale }, { "frames", h_frames }, { "count", h_count }, { "ram", h_ram }, { "peek", h_peek }, { "poke", h_poke }, { "findRam", h_findRam }, { "reprog", h_reprog }, { "disc", h_disc }, { "discPath", h_discPath }, { "discSize", h_discSize }, { "discRead", h_discRead }, { "saveDisc", h_saveDisc }, { "crcDisc", h_crcDisc }, { "savePatch", h_savePatch }, { "core", h_core }, { "diff", h_diff }, { "patch", h_patch }, { "pow", h_pow }, { "exp", h_exp }, { "ln", h_ln }, { "openBps", h_openBps }, { "patchSize", h_patchSize }, { "job", h_job }, { "jobStop", h_jobStop }, { "unpack", h_unpack }, { "repack", h_repack }, { "crc", h_crc }, { "tim2", h_tim2 }, { "hash", h_hash }, { "aes", h_aes }, { "png", h_png }, { "saveState", h_saveState }, { "spotInfo", h_spotInfo }, { "loadState", h_loadState }, { "openPath", h_openPath }, { "askSave", h_askSave }, { "find", h_find }, { "dropFolder", h_dropFolder }, { "copyFolder", h_copyFolder }, { "folderList", h_folderList }, { "volume", h_volume }, { "speed", h_speed }, { "wall", h_wall }, { "delete", h_delete }, { "time", h_time }, { "read", h_read }, { "readText", h_readText }, { "write", h_write }, { "folder", h_folder }, { "open", h_open }, { "saveAs", h_saveAs }, { "url", h_url }, { "copy", h_copy }, { "paste", h_paste }, { "picture", h_picture }, { "deflate", h_deflate }, { "inflate", h_inflate }, { "utf8", h_utf8 }, { "fromUtf8", h_fromUtf8 }, { "atob", h_atob }, { "btoa", h_btoa }, { "fetch", h_fetch }, { "full", h_full }, { "size", h_size }, { "winSize", h_winSize }, { "title", h_title }, { "quit", h_quit }, { "now", h_now }, { "idle", h_idle }, { "mouseY", h_mouseY }, { "bind", h_bind }, { "capture", h_capture }, { "keyName", h_keyName }, { "keyCode", h_keyCode }, { "padName", h_padName }, { "pads", h_pads }, { "force", h_force }, { "level", h_level }, { "shot", h_shot }, { "log", h_log }, { "uiScale", h_uiScale }, { "typing", h_typing } };
+static const Def kHost[] = { { "mouse", h_mouse }, { "virtualPad", h_virtualPad }, { "padUi", h_padUi }, { "navKey", h_navKey }, { "navAt", h_navAt }, { "tex", h_tex }, { "map", h_map }, { "scan", h_scan }, { "closest", h_closest }, { "votes", h_votes }, { "cut", h_cut }, { "near", h_near }, { "blit", h_blit }, { "textMask", h_textMask }, { "hasTex", h_hasTex }, { "dropTex", h_dropTex }, { "boot", h_boot }, { "reset", h_reset }, { "isOn", h_isOn }, { "run", h_run }, { "stop", h_stop }, { "ready", h_ready }, { "over", h_over }, { "scale", h_scale }, { "frames", h_frames }, { "count", h_count }, { "ram", h_ram }, { "peek", h_peek }, { "poke", h_poke }, { "findRam", h_findRam }, { "reprog", h_reprog }, { "disc", h_disc }, { "discPath", h_discPath }, { "discSize", h_discSize }, { "discRead", h_discRead }, { "saveDisc", h_saveDisc }, { "crcDisc", h_crcDisc }, { "savePatch", h_savePatch }, { "core", h_core }, { "diff", h_diff }, { "patch", h_patch }, { "pow", h_pow }, { "exp", h_exp }, { "ln", h_ln }, { "openBps", h_openBps }, { "patchSize", h_patchSize }, { "job", h_job }, { "jobStop", h_jobStop }, { "unpack", h_unpack }, { "repack", h_repack }, { "crc", h_crc }, { "tim2", h_tim2 }, { "hash", h_hash }, { "aes", h_aes }, { "png", h_png }, { "saveState", h_saveState }, { "spotInfo", h_spotInfo }, { "loadState", h_loadState }, { "openPath", h_openPath }, { "askSave", h_askSave }, { "find", h_find }, { "dropFolder", h_dropFolder }, { "copyFolder", h_copyFolder }, { "folderList", h_folderList }, { "volume", h_volume }, { "speed", h_speed }, { "wall", h_wall }, { "delete", h_delete }, { "time", h_time }, { "read", h_read }, { "readText", h_readText }, { "write", h_write }, { "folder", h_folder }, { "open", h_open }, { "saveAs", h_saveAs }, { "url", h_url }, { "copy", h_copy }, { "paste", h_paste }, { "picture", h_picture }, { "deflate", h_deflate }, { "inflate", h_inflate }, { "utf8", h_utf8 }, { "fromUtf8", h_fromUtf8 }, { "atob", h_atob }, { "btoa", h_btoa }, { "fetch", h_fetch }, { "full", h_full }, { "size", h_size }, { "winSize", h_winSize }, { "title", h_title }, { "quit", h_quit }, { "now", h_now }, { "idle", h_idle }, { "mouseY", h_mouseY }, { "bind", h_bind }, { "capture", h_capture }, { "keyName", h_keyName }, { "keyCode", h_keyCode }, { "padName", h_padName }, { "pads", h_pads }, { "force", h_force }, { "level", h_level }, { "shot", h_shot }, { "log", h_log }, { "uiScale", h_uiScale }, { "typing", h_typing } };
 static void defs(const char *name, const Def *d, size_t m) { JSValue g = JS_GetGlobalObject(g_js), o = JS_NewObject(g_js); for (size_t i = 0; i < m; i++) JS_SetPropertyStr(g_js, o, d[i].n, JS_NewCFunction(g_js, d[i].f, d[i].n, 0)); JS_SetPropertyStr(g_js, g, name, o); JS_FreeValue(g_js, g); }
 static bool runJs(const char *src, size_t n, const char *name) { std::string s(src, n); JSValue r = JS_Eval(g_js, s.c_str(), n, name, JS_EVAL_TYPE_GLOBAL); bool ok = !JS_IsException(r); if (!ok) logErr(g_js); JS_FreeValue(g_js, r); return ok; }
 

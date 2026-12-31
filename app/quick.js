@@ -4,7 +4,7 @@ var QM = { on: false, i: 0 };
 function qmLines() {
   var yes = function (v) { return v ? 'On' : 'Off'; }, step = function (v, d, n) { return (v + d + n) % n; }, sp = [1, 2, 4];
   return [['Go on', '', null, qmClose], ['Numbers beside the game', yes(OPT.stats), flipStats],
-    ['Graphics', FILTERS[OPT.filter], function (d) { OPT.filter = step(OPT.filter, d, FILTERS.length); saveOpt(); }], ['Sun and shadows', LIGHTS[lightAt()][1], function (d) { setLight(LIGHTS[step(lightAt(), d, LIGHTS.length)][0]); }], ['Full screen', yes(OPT.full), function () { setFull(!OPT.full); }],
+    ['Screen filter', FILTERS[OPT.filter], function (d) { OPT.filter = step(OPT.filter, d, FILTERS.length); saveOpt(); }], ['Full screen', yes(OPT.full), function () { setFull(!OPT.full); }],
     ['Volume', OPT.mute ? 'Off' : OPT.volume + '%', function (d) { var v = OPT.mute ? 0 : OPT.volume; v = Math.max(0, Math.min(100, Math.round(v / 10) * 10 + d * 10)); OPT.mute = !v; if (v) OPT.volume = v; saveOpt(); }],
     ['Game speed', (A.speed || 1) === 1 ? 'Normal' : A.speed + ' times', function (d) { A.speed = sp[step(Math.max(0, sp.indexOf(A.speed || 1)), d, 3)]; H.speed(A.speed); }],
     ['Save slot', String(OPT.slot), function (d) { OPT.slot = step(OPT.slot - 1, d, 6) + 1; saveOpt(); }],
