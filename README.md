@@ -13,6 +13,7 @@ The disc file is only read: changes are laid over it in memory. Nothing of the g
 | `src/psp.cpp` | PPSSPP as a machine in the program |
 | `src/disc.cpp` | the player's disc file with the changes laid over it, patches, saving |
 | `src/app.cpp`, `host.cpp` | window, menus, sound, controllers, screen filters, and what the scripts may ask for |
+| `src/look.cpp`, `place.h` | day and night, shadows, water: which dot of the picture is what, and the light on it. Picture only |
 | `src/fast.cpp`, `pieces.cpp` | slow parts of the web tool, again in C++, with the same result to the byte |
 | `app/logic/eng.js`, `tool.js` | the web tool's own code, cut out of its page by `tools/build_tool.py` (the page itself is not here) |
 | `app/logic/dom.js`, `draw.js` | draw the web tool's pages with the program's own menus |
@@ -23,6 +24,8 @@ Four tables that the web page carries (map list, script lengths, world pictures,
 ## Tests
 `FF4_GAME=<folder with your disc file> bash tests/one.sh tables` and so on. They run in a hidden, silent window.
 `same.sh` compares changed games with the web tool's own (made by `web.js` in Chrome), `pl.sh` plays from save games, `pages.sh` takes pictures of every page,
+The look: `tour.js` goes to every place under the open sky, `interlude.js` and `after.js` do the other two parts, `scroll.js` with `scroll.py` checks that nothing flickers, and `memory.js`
+(with `var LOOK='on'` or `'off'` in front) writes the game's memory to files after each step of the same play, so that both can be compared.
 `inside.cpp` looks for pieces of the game in the finished program (`dump.js` unpacks the game for it).
 
 ## License

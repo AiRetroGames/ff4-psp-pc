@@ -4,7 +4,7 @@ This program is free software: you may share it and change it under the GNU Gene
 There is no warranty. Its full source, with the script that builds the PSP part: https://github.com/AiRetroGames/ff4-psp-pc
 Whoever gets the program from you has the same rights, so pass this file and the link to the source on with it.
 The pages and the code that builds changed games come from RetroNick's FF4 PSP Creator.
-The HD smooth filter is 5xBR by Hyllian (GPL 2 or later). stb_image and stb_truetype by Sean Barrett are public domain.
+The HD picture is our own code after the edge rule of Hyllian's xBR. stb_image and stb_truetype by Sean Barrett are public domain.
 Also inside PPSSPP: libpng, libzip (BSD), Lua (MIT), GLEW (BSD/MIT), pugixml (MIT), Vulkan Memory Allocator (MIT), xxHash (BSD),
 SFMT (BSD), Basis Universal (Apache 2.0), cpu_features (Apache 2.0), at3_standalone (LGPL 2.1, from FFmpeg), the 7-Zip reader (public domain).
 Nothing of the game and nothing of the PSP's own system software is in this program.

@@ -1,0 +1,5 @@
+/* the same buttons, twice or more: what is in the game's memory and on the screen after each part */
+var N=0;function mark(n){step(function(){H.force(0);},20);step(function(){N++;log('M'+(100+N)+' '+n+' '+pos()+' | '+(H.costs?H.costs()+H.lightSay().replace(/veil.*name/,''):''));H.shot('m'+(100+N)+'.bmp');H.ramOut('ram'+N+'.bin');},12);}
+play(null);if(LOOK==='on')step(function(){fullLook(true);},1);else step(function(){},1);mark('title');load(1);mark('loaded');
+mark('zero');for(var i=0;i<6;i++){tap('right',4,40);tap('down',4,40);}mark('walked');for(i=0;i<14;i++){tap('left',14,28);tap('right',14,28);}mark('fight');for(i=0;i<40;i++)tap('cross',30);mark('fighting');for(i=0;i<90;i++)tap('cross',12);mark('after');for(i=0;i<20;i++)tap('circle',12);
+for(i=0;i<120;i++){(function(i){step(function(){if(!i)A0=H.now();H.force(i%60<30?B.left:B.right);H.shot('x.bmp');if(i===119)log('120 pictures in '+(H.now()-A0).toFixed(2)+'s');},1);})(i);}mark('walk');

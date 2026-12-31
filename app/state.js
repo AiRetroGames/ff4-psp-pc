@@ -1,6 +1,6 @@
 /* The setup: what is changed in the game, undo, building the changes, save games, and running it. After Shadowrun PC's state.js. */
-var T = TOOLUI, S = T.S, VERSION = '1.0.0', GAME = 'Final Fantasy IV: The Complete Collection';
-var OPT0 = { stats: false, shape: 0, filter: 0, scale: 3, full: false, volume: 100, mute: false, bgPause: true, slot: 1, ui: 0, keys: null, pads: null, disc: '' };
+var T = TOOLUI, S = T.S, VERSION = '1.1.0', GAME = 'Final Fantasy IV: The Complete Collection';
+var OPT0 = { stats: false, shape: 0, filter: 0, light: 'off', scale: 3, full: false, volume: 100, mute: false, bgPause: true, slot: 1, ui: 0, keys: null, pads: null, disc: '' };
 var OPT = null, A = { page: null, run: null, paused: false, toast: null, undo: [], redo: [], last: '', key: '', keep: [] }, C = null;   /* C = the save game that is open, null = without one */
 function copy(o) { return JSON.parse(JSON.stringify(o)); }
 function plainObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
@@ -8,9 +8,9 @@ function goodState(o) { return plainObj(o) && o.v === 1; }
 function mergeState(o) { return T.mergeState(copy(o)); }
 function cf(n) { return (C ? 'save-' + C.id + '-' : 'ff-') + n; }
 function json(name, bad) { try { var o = JSON.parse(H.readText(name) || 'null'); return o === null ? bad : o; } catch (e) { return bad; } }
-var FILTERS = ['Sharp pixels', 'Smooth', 'TV lines', 'CRT TV', 'Old TV on a cable', 'Black and white TV', 'HD smooth'], FILTER_NOTE = ['Every pixel with hard edges.', 'Soft, a little blurry.', 'Sharp, with thin dark lines.', 'Glowing lines, color strips and a curved screen.', 'Colors bleed a little, like an old antenna plug.', 'Very noir.', 'Rounds off the big pixels.'];
+var FILTERS = ['Sharp pixels', 'Smooth', 'TV lines', 'CRT TV', 'Old TV on a cable', 'Black and white TV', 'HD'], FILTER_NOTE = ['Every pixel with hard edges.', 'Soft, a little blurry.', 'Sharp, with thin dark lines.', 'Glowing lines, color strips and a curved screen.', 'Colors bleed a little, like an old antenna plug.', 'Very noir.', 'Smooth, clean shapes instead of big pixels.'];
 function saveOpt() { H.write('ff-options.json', JSON.stringify(OPT, null, 1)); useOpt(); }
-function useOpt() { H.volume(OPT.mute ? 0 : OPT.volume); if (OPT.ui) H.uiScale(OPT.ui); H.bind(OPT.keys, OPT.pads); }
+function useOpt() { H.volume(OPT.mute ? 0 : OPT.volume); if (OPT.ui) H.uiScale(OPT.ui); H.light(OPT.light); H.bind(OPT.keys, OPT.pads); }
 function flipStats() { OPT.stats = !OPT.stats; saveOpt(); }
 function toast(t, bad) { A.toast = { t: t, bad: !!bad, at: H.now(), len: bad ? 8 : /…$/.test(t) ? 25 : 4 }; }
 /* two setups that make the same game have the same key */

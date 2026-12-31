@@ -1,5 +1,6 @@
 // The PSP: talks to the PPSSPP core through its libretro functions, which are linked into the program.
 #include "psp.h"
+#include "look.h"
 #include <SDL_opengl.h>
 #include <algorithm>
 #include <cmath>
@@ -165,7 +166,7 @@ bool psp_open(const PspSetup &s, PspProc getproc, std::string *err) {
 	g_discHook = discHook; if (g_zim.empty()) letters(); g_assetHook = [] { return (VFSBackend *)new MemFiles; }; g_dead = g_drew = false; g_snd.clear(); g_btn = 0; g_ax = g_ay = 0;
 	char sc[32]; snprintf(sc, sizeof sc, "%dx%d", 480 * S.scale, 272 * S.scale); psp_option("ppsspp_internal_resolution", sc);
 	retro_set_environment(env); retro_set_video_refresh(cb_video); retro_set_audio_sample_batch(cb_audio); retro_set_input_poll(cb_poll); retro_set_input_state(cb_input);
-	retro_init(); g_init = true; target(480 * S.scale, 272 * S.scale);
+	look_open(); retro_init(); g_init = true; target(480 * S.scale, 272 * S.scale);
 	retro_game_info gi = {}; gi.path = S.iso.c_str();
 	if (!retro_load_game(&gi)) { if (err) *err = "The game could not be started."; retro_deinit(); g_init = false; return false; }
 	retro_system_av_info av; retro_get_system_av_info(&av); target(av.geometry.max_width, av.geometry.max_height); g_w = g_tw; g_h = g_th;
@@ -179,7 +180,7 @@ void psp_close() {
 }
 int psp_frame(uint32_t b, float ax, float ay) {
 	if (!g_open || g_dead) return PSP_DEAD;
-	bool was = PollBootState() == BootState::Complete; g_btn = b; g_ax = ax; g_ay = ay; retro_run();
+	bool was = PollBootState() == BootState::Complete; g_btn = b; g_ax = ax; g_ay = ay; retro_run(); look_frame();
 	return g_dead ? PSP_DEAD : was ? PSP_RUNNING : PSP_BOOTING;
 }
 unsigned psp_texture(int *w, int *h) { *w = g_w; *h = g_h; return g_tex; }
@@ -191,6 +192,6 @@ bool psp_pixels(std::vector<uint8_t> &o, int *w, int *h) {
 }
 void psp_sound(std::vector<int16_t> &o) { std::lock_guard<std::mutex> l(g_sm); o.swap(g_snd); g_snd.clear(); }
 bool psp_save(std::vector<uint8_t> &o) { if (!g_open) return false; o.resize(retro_serialize_size()); return retro_serialize(o.data(), o.size()); }
-bool psp_load(const uint8_t *d, size_t n) { return g_open && retro_unserialize(d, n); }
+bool psp_load(const uint8_t *d, size_t n) { look_jump(); return g_open && retro_unserialize(d, n); }
 uint8_t *psp_ram(uint32_t a, uint32_t n) { return g_open && Memory::IsActive() && Memory::IsValidRange(a, n) ? Memory::GetPointerWriteUnchecked(a) : nullptr; }
 void psp_poked(uint32_t a, uint32_t n) { if (g_open && currentMIPS) currentMIPS->InvalidateICacheRangeDeferred(a, n); }
