@@ -44,7 +44,7 @@ function pageRules() {
   var P = T.presets(), cur = P.filter(T.match)[0], R = {}; T.rows().forEach(function (r) { R[r.id] = r; }); T.warm();
   ui.text('Quick picks', 2); tiles(P, 66, function (p, w, h) { if (ui.tile('lv' + p.id, '', 0, 0, p.name + '\n' + p.about, cur === p, false, w, h)) { T.rows().forEach(function (r) { var v = p.want(r); if (v !== null && r.get() !== v) r.set(v); }); T.rows().forEach(function (r) { var v = p.want(r); if (v !== null && r.get() !== v) r.set(v); }); changed(); toast('“' + p.name + '” is set. Your own maps, words and numbers stay as they are.'); } }); ui.space(6);
   function sw(id, words, w, extra, can) { var r = R[id], on = r.get(); featCard(r.name, words || r.info, on, function (v) { r.set(v); changed(); }, extra, w, can); }
-  ui.text('Helpers and items', 2); grid2(['glow', 'ff2heal'], function (id, w) { sw(id, id === 'glow' ? 'A soft light on every square that hides an item, so you can spot it if you look closely.' : 'Like the 1991 Super Nintendo release: one item called Heal, 100 gil, cures everything except KO. It takes the place of Eye Drops, Antidote, Echo Herbs, Gold Needle, Maiden’s Kiss, Mallet, Diet Ration and Cross in every shop, chest and monster drop. Remedy and Phoenix Down stay.', w, id === 'glow' ? function () { if (T.glow()) pick('glw', [[1, 'Very faint'], [2, 'A little easier to see']], T.glow(), 220, function (v) { T.setOpt('glow', +v); }); } : null); });
+  ui.text('Helpers and items', 2); grid2(['glow', 'ff2heal'], function (id, w) { sw(id, id === 'glow' ? 'A soft light on every square that hides an item, so you can spot it if you look closely.' : 'Like the 1991 Super Nintendo release: one item called Heal, 100 gil, cures everything except KO. It takes the place of Eye Drops, Antidote, Echo Herbs, Gold Needle, Maiden’s Kiss, Mallet, Diet Ration and Cross in every shop, chest and monster drop. Remedy and Phoenix Down stay.', w, id === 'glow' ? function () { if (T.glow()) pick('glw', [[1, 'Very faint'], [2, 'A little easier to see']], T.glow(), 220, function (v) { setGlow(+v); }); } : null); });
   ui.space(4); ui.text('Your party', 2); note('A level 1 start and Golbez need room in the game. “Final Fantasy IV only” makes that room, so switch it on first.');
   var only = T.optOn('ff4only'), hs = T.hero();
   grid2(['ff4only', 'lv1', 'golbez'].concat(hs.golbez ? ['golbezJoin'] : []), function (id, w) {
@@ -76,9 +76,9 @@ function pageRnd() {
 var NS = { name: '' };
 function pageSaves() {
   var G = saves(), cw = coverWidth(); ui.group(); coverView(cw); ui.endGroup(); ui.same(26); ui.child('savr', 0, 0, 5); bigName(cw);
-  ui.text('Who’s playing?', 3); note('Each save game keeps its own changes and settings, so you come back to the game just the way you left it.'); ui.space(4);
+  if (btn('Back to Home', 0, 2)) { A.page = 'home'; A.top = true; } ui.text('Who’s playing?', 3); note('Each save game keeps its own changes and settings, so you come back to the game just the way you left it.'); ui.space(4);
   G.list.forEach(function (c) { ui.push('sg' + c.id); card('sg', function () { ui.group(); ui.text(c.name, 2); note((c.where || 'Title screen') + '   ' + when(c.at) + (c.n ? '   ' + c.n + ' change' + (c.n === 1 ? '' : 's') : '')); ui.endGroup(); ui.right(230); if (btn('Play', 90, 1)) A.after = function () { openSave(c); }; ui.same(); if (twice('sd' + c.id, 'Delete', 'Press again')) A.after = function () { dropSave(c); toast(c.name + ' is gone.'); }; }); ui.pop(); });
-  card('sgn', function () { ui.text('New save game', 2); box('sgname', NS.name, 24, 260, function (v) { NS.name = v; }, 'Your name'); ui.same(); if (btn('Start', 90, G.list.length ? 0 : 1)) { var n = NS.name.trim(); if (!n) toast('Type a name first.', true); else { NS.name = ''; A.after = function () { newSave(n); }; } } });
+  card('sgn', function () { ui.text('New save game', 2); note('It starts with what is picked on Home.'); box('sgname', NS.name, 24, 260, function (v) { NS.name = v; }, 'Your name'); ui.same(); if (btn('Start', 90, G.list.length ? 0 : 1)) { var n = NS.name.trim(); if (!n) toast('Type a name first.', true); else { NS.name = ''; A.after = function () { newSave(n); }; } } });
   if (btn('Play without a save game', 0, 2)) A.after = function () { openSave(null); }; ui.endChild();
 }
 
@@ -155,7 +155,7 @@ function menuPage(id, t) { if (ui.item(t, '', A.page === id, !!S.g)) { A.page = 
 function menuGroup(i) { NAV[i][1].forEach(function (p) { menuPage(p[0], p[1]); }); }
 function menus() {
   if (!ui.menuBar()) return; var on = H.isOn(), other = A.run && A.run.name;
-  if (ui.menu('File')) { if (ui.item('Save games...', '', false, !!S.g)) saveList(); ui.sep(); if (ui.item('Open game, patch or settings...', 'Ctrl+O')) openAny(); if (other && ui.item('Back to my game')) backHome(); ui.sep(); if (ui.item('Save patch to share (BPS)...', '', false, !!S.g)) A.after = function () { saveAs('bps'); }; if (ui.item('Save game file...', '', false, !!S.g)) A.after = function () { saveAs('iso'); }; if (ui.item('Save settings...', '', false, !!S.g)) saveAs('json'); if (ui.item('Presets and share codes...', '', false, !!S.g)) menuGo('save'); ui.sep(); if (ui.item('Exit', 'Alt+F4')) H.quit(); ui.endMenu(); }
+  if (ui.menu('File')) { if (ui.item('Home', '', A.page === 'home', !!S.g)) goHome(); if (ui.item('Save games...', '', false, !!S.g)) saveList(); ui.sep(); if (ui.item('Open game, patch or settings...', 'Ctrl+O')) openAny(); if (other && ui.item('Back to my game')) backHome(); ui.sep(); if (ui.item('Save patch to share (BPS)...', '', false, !!S.g)) A.after = function () { saveAs('bps'); }; if (ui.item('Save game file...', '', false, !!S.g)) A.after = function () { saveAs('iso'); }; if (ui.item('Save settings...', '', false, !!S.g)) saveAs('json'); if (ui.item('Presets and share codes...', '', false, !!S.g)) menuGo('save'); ui.sep(); if (ui.item('Exit', 'Alt+F4')) H.quit(); ui.endMenu(); }
   if (ui.menu('Game', on)) { if (ui.item(A.paused ? 'Go on' : 'Pause', 'P', A.paused)) A.paused = !A.paused; if (ui.item('Reset')) resetGame(); ui.sep(); if (ui.item('Save my spot', 'F6')) saveState(OPT.slot); if (ui.item('Back to my spot', 'F7')) loadState(OPT.slot); [['Save in slot', saveState], ['Load slot', loadState]].forEach(function (x) { if (ui.menu(x[0])) { for (var i = 1; i < 7; i++) if (ui.item('Slot ' + i, slotTime(i), i === OPT.slot)) x[1](i); ui.endMenu(); } }); ui.sep(); if (ui.menu('Speed')) { [1, 2, 4].forEach(function (n) { if (ui.item(n === 1 ? 'Normal' : n + ' times', n === 1 ? '' : 'hold Tab = 4 times', (A.speed || 1) === n)) { A.speed = n; H.speed(n); } }); ui.endMenu(); } ui.endMenu(); }
   if (ui.menu('Edit', !!S.g)) { if (ui.item('Undo', 'Ctrl+Z', false, !!A.undo.length)) undo(); if (ui.item('Redo', 'Ctrl+Y', false, !!A.redo.length)) redo(); ui.sep(); menuGroup(1); ui.endMenu(); }
   if (ui.menu('Options', !!S.g)) { menuGroup(0); ui.sep(); menuGroup(3); ui.endMenu(); }
@@ -166,13 +166,13 @@ function menus() {
 }
 function menuGo(p) { A.page = p; A.top = true; }
 /* back from a patch to your own game, where you left it */
-function backHome() { H.stop(); A.run = null; goOn(function (ok) { if (ok !== false) toast('Back in your own game.'); }); }
+function backHome() { H.stop(); A.run = null; HO.key = ''; openSave(C); }
 function side() {
   ui.child('side', 214, -0.01, 2); var other = A.run && A.run.name, d = isDirty(), n = changeCount();
-  if (btn(other ? 'Play my game' : d ? (A.run ? 'Play with changes' : 'Play') : 'Back to the game', ui.avail()[0], 1)) { if (other) A.after = backHome; else if (d) A.after = function () { playNow(); }; else A.page = null; }
+  if (btn(other ? 'Play my game' : d ? (A.run ? 'Play with changes' : 'Play') : 'Back to the game', ui.avail()[0], 1)) { if (other) A.after = backHome; else if (d) A.after = function () { contGame(); }; else A.page = null; }
   ui.text(other ? '' : !d ? (n ? n + ' change' + (n === 1 ? '' : 's') + ' in this game' : 'The original game') : A.run ? (n ? n + ' change' + (n === 1 ? '' : 's') + '. ' : '') + 'The game starts again with them.' : '', 1);
   if (d && A.run) { if (btn(other ? 'Back to ' + (other.length > 16 ? 'the patch' : other) : 'Go on without them', ui.avail()[0], 2)) A.page = null; } ui.tight(true);
-  ui.space(3); lab('SAVE GAME'); ui.space(2); if (ui.nav(C ? 'All save games' : 'Save games', false, C ? C.name.slice(0, 10) : '')) saveList();
+  ui.space(3); if (ui.nav('Home', false, '')) goHome(); ui.space(3); lab('SAVE GAME'); ui.space(2); if (ui.nav(C ? 'All save games' : 'Save games', false, C ? C.name.slice(0, 10) : '')) saveList();
   NAV.forEach(function (G) { ui.space(3); lab(G[0]); ui.space(2); G[1].forEach(function (p) { var at = A.page === p[0]; if (ui.nav(p[1], at, '')) menuGo(p[0]); if (at && A.pad && QM.at !== p[0]) { QM.at = p[0]; ui.focus(); } }); }); ui.tight(false); ui.endChild();
 }
 function welcome() {
@@ -193,7 +193,7 @@ function stripView() {
 function clockText(s) { s = Math.floor(s); return Math.floor(s / 3600) + ':' + ('0' + Math.floor(s / 60) % 60).slice(-2) + ':' + ('0' + s % 60).slice(-2); }
 function raceDone() { if (H.raceFinish()) { A.page = null; toast('The clock has stopped.'); } }
 function tellStrip() {
-  if (A.toldAt && H.count() >= A.toldAt && H.count() - A.toldAt < 15) return; A.toldAt = H.count(); var p = H.peek, years = !playing() && H.isOn() && H.ready() && p(0x08C4E5C8, 2) + p(0x08C4E5CA, 2) > 0 && p(0x08C4E5C8, 2) < 1024;
+  if (A.toldAt && H.count() >= A.toldAt && H.count() - A.toldAt < 15) return; A.toldAt = H.count(); var p = H.peek, years = yearsOn();
   if (!playing() && !years) { H.raceInfo('Title screen', []); return; }
   var w = years ? 'The After Years' : where(); H.raceInfo(w, (years ? [] : [['Gil', String(p(0x08BFB500, 4))]]).concat([['Played', p(0x08BF73F5, 1) + ':' + ('0' + p(0x08BF73F4, 1)).slice(-2)]]));
 }
@@ -214,14 +214,16 @@ function appFrame() {
   if (A.after) { var fn = A.after; A.after = null; fn(); }
   var play = !A.page && !!S.g && H.isOn(), bar = !OPT.full || !play || ui.menuOpen() || (H.mouseY() < 34 && H.idle() < 3); if (bar) menus();
   play = !A.page && !!S.g && H.isOn(); if (QM.on && !play) qmClose(); padFor(); if (!A.page) QM.at = null; H.run(play && !A.paused && !A.blur && !QM.on && (!A.wait || !!A.wait.ready) || !!(A.wait && A.wait.ready));
+  if (play) HO.play = true; else if (A.page) leftPlay();
   if (!S.g) welcome();
+  else if (A.page === 'home') { if (HO.at !== 'home') { HO.focus = true; HO.naming = false; } ui.page(false); pageHome(); ui.endPage(); }
   else if (A.page === 'saves') { ui.page(false); ui.child('savp', 0, -0.01, 0); var vr = ui.avail()[0], W = Math.min(960, vr); if (vr > W) ui.cursor(24 + (vr - W) / 2, 20); ui.child('savb', W, 0, 0, true); pageSaves(); ui.space(20); ui.endChild(); ui.endChild(); ui.endPage(); }
   else if (play) { gameView(bar); if (QM.on) qmView(); }
   else {
-    if (!A.page) A.page = 'rules'; ui.page(false); side(); var pg = A.page && PAGES[A.page] ? A.page : 'rules'; A.lastPage = pg; if (A.wait && !A.wait.job && !PAGES[pg].own && !OWN[pg]) { ui.same(0); ui.child('mainw', 0, -0.01, 0); ui.endChild(); ui.endPage(); waitView(); showToast(); return; } ui.same(0); ui.child('main_' + pg, 0, -0.01, 0); if (A.top) { ui.scrollTop(); A.top = false; }
+    if (!A.page) A.page = 'home'; if (A.page === 'home') return; ui.page(false); side(); var pg = A.page && PAGES[A.page] ? A.page : 'rules'; A.lastPage = pg; if (A.wait && !A.wait.job && !PAGES[pg].own && !OWN[pg]) { ui.same(0); ui.child('mainw', 0, -0.01, 0); ui.endChild(); ui.endPage(); waitView(); showToast(); return; } ui.same(0); ui.child('main_' + pg, 0, -0.01, 0); if (A.top) { ui.scrollTop(); A.top = false; }
     DRAW.tall = ui.avail()[1]; ui.child('body', WIDE[pg] ? ui.avail()[0] : Math.min(1080, ui.avail()[0]), 0, 0, true); if (QM.into) { QM.into = false; ui.focusNext(); } PAGES[pg](); if (!WIDE[pg]) ui.space(20); ui.endChild(); ui.endChild(); ui.endPage();
   }
-  waitView();
+  HO.at = A.page; waitView();
   showToast();
 }
 var OWN = { race: 1, save: 1, video: 1, sound: 1, controls: 1, keys: 1, about: 1 };
@@ -233,7 +235,7 @@ function appKey(k, ctrl, alt) {
   if (ctrl && k === 'O') { openAny(); return; } if (alt && k === 'Return') { setFull(!OPT.full); return; } if (H.typing() || !S.g || A.wait) return; if (A.page === 'maps' && !ctrl && !alt && WEB.key(k.length === 1 ? k.toLowerCase() : k)) return;
   if (ctrl && k === 'Z') undo(); else if (ctrl && k === 'Y') redo(); else if (ctrl || alt) return;
   else if (k === 'F4') flipStats(); else if (k === 'F6') saveState(OPT.slot); else if (k === 'F7') loadState(OPT.slot); else if (k === 'F11') setFull(!OPT.full);
-  else if (k === 'Escape') { if (ui.menuOpen()) return; if (QM.on) { qmClose(); return; } if (A.page) { if (H.isOn() && A.run) A.page = null; } else menuGo(A.lastPage || 'rules'); }
+  else if (k === 'Escape') { if (ui.menuOpen()) return; if (QM.on) { qmClose(); return; } if (A.page) { if (H.isOn() && A.run) A.page = null; else if (A.page !== 'home') menuGo('home'); } else menuGo(A.lastPage || 'home'); }
   else if (!A.page && k === 'P' && !bound('P')) A.paused = !A.paused; else if (k === 'M' && !bound('M')) { OPT.mute = !OPT.mute; saveOpt(); toast(OPT.mute ? 'Sound is off.' : 'Sound is on.'); }
 }
 function bound(n) { return OPT.keys.indexOf(H.keyCode(n)) >= 0; }
@@ -241,6 +243,6 @@ function appBlur() { if (OPT.bgPause) A.blur = true; } function appFocus() { A.b
 function droppedFile(f) { takeFile(f); }
 function appStart(f) {
   A.ui0 = H.uiScale(); OPTG = goodOpt(json('ff-options.json', {})); OPT = copy(OPTG); coverStart(); useOpt(); if (OPT.full) H.full(true);
-  if (f) { takeFile(f); return; } var p = OPT.disc && H.openPath(OPT.disc) ? OPT.disc : H.find('*.iso'); if (p) openDisc(p, function () { loadSetup(); A.page = 'saves'; });
+  if (f) { takeFile(f); return; } var p = OPT.disc && H.openPath(OPT.disc) ? OPT.disc : H.find('*.iso'); if (p) openDisc(p, function () { openLast(); A.page = 'home'; });
 }
 function appEnd() { park(); }

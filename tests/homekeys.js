@@ -1,0 +1,3 @@
+until(function(){return !A.wait;},30);step(function(){log('pads '+JSON.stringify(H.pads())+' who '+QM.who+' nav '+H.navAt());A.toast=null;},20);shot('k0');
+var AT={};function press(k){step(function(){H.navKey(k,1);},2);step(function(){H.navKey(k,0);},8);step(function(){log(k+' '+H.navAt()+' x '+Math.round(ui.sideways()[1])+' page '+A.page);},1);}
+['r','r','d','d'].forEach(press);shot('k1');['l','l','l'].forEach(press);shot('k2');['d','d','a'].forEach(press);step(function(){},20);shot('k3');step(function(){A.page='home';},10);['R','R','R','A'].forEach(press);step(function(){},10);shot('k4');step(function(){log('pick '+hm().pick+' glow');setGlow(2);log('glow '+T.glow());},2);

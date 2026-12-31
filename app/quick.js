@@ -9,7 +9,7 @@ function qmLines() {
     ['Game speed', (A.speed || 1) === 1 ? 'Normal' : A.speed + ' times', function (d) { A.speed = sp[step(Math.max(0, sp.indexOf(A.speed || 1)), d, 3)]; H.speed(A.speed); }],
     ['Save slot', String(OPT.slot), function (d) { OPT.slot = step(OPT.slot - 1, d, 6) + 1; saveOpt(); }],
     ['Save my spot', '', null, function () { qmClose(); saveState(OPT.slot); }], ['Back to my spot', '', null, function () { qmClose(); loadState(OPT.slot); }],
-    ['All options', '', null, function () { qmClose(); go(A.lastPage || 'rules'); }], ['Save games', '', null, function () { qmClose(); saveList(); }]]);
+    ['All options', '', null, function () { qmClose(); go(A.lastPage && A.lastPage !== 'home' ? A.lastPage : 'rules'); }], ['Home', '', null, function () { qmClose(); goHome(); }], ['Save games', '', null, function () { qmClose(); saveList(); }]]);
 }
 function qmOpen() { if (A.page || !H.isOn()) return; QM.on = true; QM.i = 0; }
 function qmClose() { QM.on = false; }
@@ -23,10 +23,10 @@ function qmView() {
 function appPad(b) {
   if (!S.g || CAP || A.wait) return;
   if (QM.on) { var L = qmLines(), n = L.length; if (b === 'up') QM.i = (QM.i + n - 1) % n; else if (b === 'down') QM.i = (QM.i + 1) % n; else if (b === 'left') { if (L[QM.i][2]) qmDo(L[QM.i], -1); } else if (b === 'right') { if (L[QM.i][2]) qmDo(L[QM.i], 1); } else if (b === 'a') qmDo(L[QM.i], L[QM.i][2] ? 1 : 0); else if (b === 'b' || b === 'menu' || b === 'start') qmClose(); return; }
-  if (A.page && (b === 'left' || b === 'right')) QM.go = [b, 3, H.navAt()[0]];   // nothing on that side: step between the side bar and the page
+  if (A.page && A.page !== 'home' && A.page !== 'saves' && (b === 'left' || b === 'right')) QM.go = [b, 3, H.navAt()[0]];   // nothing on that side: step between the side bar and the page
   if (b === 'menu') { if (!A.page) qmOpen(); else appKey('Escape'); } else if (b === 'b' && A.page && !ui.menuOpen()) appKey('Escape');
 }
 /* the controller belongs to the game, the quick menu or the pages: once a frame */
 function padFor() {
   if (QM.go && !--QM.go[1]) { var g = QM.go, at = H.navAt(); QM.go = null; if (A.page && at[0] === g[2] && at[1] === (g[0] === 'left' ? 2 : 1)) { if (g[0] === 'left') QM.at = null; else QM.into = true; } }
-  var w = QM.on ? 1 : A.page || !S.g ? 2 : 0; if (w !== QM.who) { QM.who = w; H.padUi(w > 0, w === 2); } }
+  var w = QM.on ? 1 : A.page || !S.g ? A.page === 'maps' ? 2 : 3 : 0; if (w !== QM.who) { QM.who = w; H.padUi(w > 0, w >= 2, w === 3); } }

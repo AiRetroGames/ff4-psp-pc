@@ -1,5 +1,5 @@
 /* The setup: what is changed in the game, undo, building the changes, save games, and running it. After Shadowrun PC's state.js. */
-var T = TOOLUI, S = T.S, VERSION = '1.3.0', GAME = 'Final Fantasy IV: The Complete Collection';
+var T = TOOLUI, S = T.S, VERSION = '1.4.0', GAME = 'Final Fantasy IV: The Complete Collection';
 var OPT0 = { stats: false, side: 0, race: false, run: 'all', gt: false, shape: 0, filter: 0, scale: 3, full: false, volume: 100, mute: false, bgPause: true, slot: 1, ui: 0, keys: null, pads: null, disc: '' };
 var OPT = null, A = { page: null, run: null, paused: false, toast: null, undo: [], redo: [], last: '', key: '', keep: [] }, C = null;   /* C = the save game that is open, null = without one */
 function copy(o) { return JSON.parse(JSON.stringify(o)); }
@@ -14,7 +14,7 @@ var OPTG = null;
 function saveOpt() { if (C) H.write(cf('options.json'), JSON.stringify(OPT, null, 1)); else { OPTG = copy(OPT); H.write('ff-options.json', JSON.stringify(OPTG, null, 1)); } useOpt(); }
 function goodOpt(o) { o = Object.assign({}, OPT0, plainObj(o) ? o : {}); delete o.light; if (!FILTERS[o.filter]) o.filter = 0; if (!SIDES[o.side]) o.side = 0; if (!Array.isArray(o.keys) || o.keys.length !== 16) o.keys = keysDef(); if (!Array.isArray(o.pads) || o.pads.length !== 12) o.pads = PADS0.slice(); return o; }
 /* the settings of the save game that is open now. The first time it takes the program's own */
-function takeOpt() { var was = OPT, o = C ? json(cf('options.json'), null) : OPTG, first = C && !plainObj(o); OPT = goodOpt(copy(first ? OPTG : o)); OPT.disc = OPTG.disc; if (first) H.write(cf('options.json'), JSON.stringify(OPT, null, 1)); if (!OPT.ui) H.uiScale(A.ui0); if (!!was.full !== !!OPT.full) H.full(OPT.full); useOpt(); }
+function takeOpt() { var was = OPT, o = C ? json(cf('options.json'), null) : OPTG, first = C && !plainObj(o); OPT = goodOpt(copy(first ? OPTG : o)); if (first) { delete OPT.spots; delete OPT.home; } OPT.disc = OPTG.disc; oldSpot(); if (first) H.write(cf('options.json'), JSON.stringify(OPT, null, 1)); if (!OPT.ui) H.uiScale(A.ui0); if (!!was.full !== !!OPT.full) H.full(OPT.full); useOpt(); }
 /* what stands beside the game. F4 has its own: the plain numbers */
 var SIDES = ['Just the game', 'Party left, timer right', 'All at the right', 'All at the left', 'Slim strip'], SIDE_W = [[], [112, 128], [150], [150], [106]];
 function setSide(i) { OPT.stats = false; OPT.side = i; saveOpt(); } function sideAt() { return OPT.stats ? -1 : OPT.side; }
@@ -59,7 +59,7 @@ function build(st, done) {
 }
 function start(b, st, name) {   /* the machine, with this game in it */
   H.raceNew(!!A.parked); var why = H.boot(b === true ? true : b.reps, b === true ? H.patchSize() : b.size, name ? 'ff-' + name + '-psp' : cf('psp').replace(/^ff-psp$/, 'ff-psp'), OPT.scale); if (why) { toast('The game could not start. ' + why, true); return false; }
-  A.run = { sig: b === true ? '' : b.key, st: st, name: b === true ? name : '', reps: b === true ? null : b.reps, big: b === true ? 0 : b.size }; A.page = null; A.paused = false; useRace(); A.parked = false; H.title((b === true ? name + ' - ' : S.st.fname ? S.st.fname + ' - ' : '') + 'Final Fantasy IV Complete Collection'); return true;
+  A.run = { sig: b === true ? '' : b.key, st: st, name: b === true ? name : '', reps: b === true ? null : b.reps, big: b === true ? 0 : b.size }; A.page = null; HO.play = true; A.paused = false; useRace(); A.parked = false; H.title((b === true ? name + ' - ' : S.st.fname ? S.st.fname + ' - ' : '') + 'Final Fantasy IV Complete Collection'); return true;
 }
 function playNow(quiet, then) {
   var st = JSON.stringify(S.st), n = changeCount();
@@ -76,7 +76,7 @@ function takeFile(f) {
   if (x === 'bps') { if (!S.g) { toast('Load your own game first. The patch goes on top of it.', true); return; } if (!d) { toast('That file could not be read.', true); return; }
     if (!H.openBps(d)) { toast('That is not a BPS patch.', true); return; } A.wait = { t: 'Opening the patch', job: true, stop: true, done: function (j) { if (!j.ok) { toast(j.err || 'That patch could not be opened.', true); return; } park(); var id = base.replace(/[^\w-]+/g, '_').slice(0, 40) || 'patch'; if (start(true, '', id)) { A.run.name = base; toast(base + ' is on. File, Back to my game returns to yours.'); } } }; return; }
   if (x !== 'iso' && f.size !== 880771072) { toast('That isn’t a PSP game disc file. Choose your ' + GAME + ' .iso file.', true); return; }
-  if (S.g) { park(); H.stop(); A.run = null; } openDisc(f.path, function () { toast('Your game is loaded.'); loadSetup(); A.page = 'saves'; });
+  if (S.g) { park(); H.stop(); A.run = null; } openDisc(f.path, function () { toast('Your game is loaded.'); openLast(); A.page = 'home'; });
 }
 function takeSettings(d) { var o; try { o = JSON.parse(H.fromUtf8(d)); } catch (e) {} if (!S.g) { toast('Load your own game first.', true); return; } if (!goodState(o)) { toast('That is not a settings file from this game or the FF4 PSP Creator.', true); return; } replaceMain(o); toast('Settings opened. Press Play to start the game with them.'); }
 function openAny() { var f = H.open(S.g ? 'Open a patch, settings or game file' : 'Choose your game file', S.g ? 'Patch, settings or game|*.bps;*.json;*.iso|All files|*.*' : 'PSP disc file|*.iso|All files|*.*'); if (f) takeFile(f); }
@@ -97,16 +97,39 @@ function slotTime(i) { return when(H.time(cf('spot' + i + '.st'))); }
 var SG = null;
 function saves() { if (!SG) { SG = json('ff-saves.json', null); if (!SG || !Array.isArray(SG.list)) SG = { list: [], next: 1 }; } return SG; }
 function savesWrite() { H.write('ff-saves.json', JSON.stringify(SG, null, 1)); }
-function park() { if (!A.run || A.run.name || !H.isOn() || !H.ready()) return; H.saveState(cf('resume.st'), spotWords()); H.raceKeep(cf('race.txt')); A.parked = true; if (C) { C.at = H.wall(); C.where = where(); C.n = changeCount(); savesWrite(); } }
-/* your own game exactly as it was running, where you left it. Changes made since then stay waiting behind Play */
-function goOn(done) {
-  var f = cf('resume.st'); if (!H.time(f)) { playNow(true, function (ok) { done(ok ? '' : false); }); return; }
-  openSpot(f, function (r) { if (r === true) { A.page = null; H.raceResume(cf('race.txt')); done(true); } else { H.delete(f); playNow(true, function (ok) { done(ok ? '' : false); }); } });
-}
-function openSave(c) { park(); H.stop(); A.run = null; C = c; takeOpt(); loadSetup(); goOn(function (ok) { if (ok === false) A.page = 'rules'; else if (ok) toast((c ? 'Welcome back, ' + c.name + '. ' + (c.where || '') : 'Right where you left it.') + (isDirty() ? ' Your newest changes wait behind Play (Esc).' : '')); else toast(changeCount() ? 'Your game is on, with your changes in it.' : 'The original game is on.'); }); }
-function newSave(name) { var G = saves(); park(); H.stop(); A.run = null; C = { id: G.next++, name: name, at: H.wall(), where: 'Title screen', n: 0 }; G.list.unshift(C); savesWrite(); takeOpt(); loadSetup(); playNow(true, function () { toast('Have a good journey, ' + name + '.'); }); }
-function dropSave(c) { if (C === c) { H.stop(); A.run = null; } ['setup.json', 'options.json', 'race.txt', 'resume.st', 'spot1.st', 'spot2.st', 'spot3.st', 'spot4.st', 'spot5.st', 'spot6.st'].forEach(function (f) { H.delete('save-' + c.id + '-' + f); }); H.dropFolder('save-' + c.id + '-psp'); SG.list = SG.list.filter(function (x) { return x !== c; }); savesWrite(); if (C === c) { C = null; takeOpt(); loadSetup(); } }
-function saveList() { park(); A.page = 'saves'; }
+/* The exact spots: one for every version of the game that was played in this save game, so a change to the game never costs the spot from before it.
+   OPT.spots = { kind: { at, where, f: its file, r: the file of its speedrun, sig: what was saved inside the game then } }. The spot itself knows its changes */
+function spots() { return plainObj(OPT.spots) ? OPT.spots : {}; }   /* none yet for a moment while the disc is opened */
+function oldSpot() {   /* before 1.4.0 there was one, resume.st: it stays where it is. Its place was often called Title screen by mistake, so that name is left out */
+  if (plainObj(OPT.spots)) return; OPT.spots = {}; var f = cf('resume.st'), w = H.time(f) ? H.spotInfo(f) : null, o = null; try { o = JSON.parse(w); } catch (e) {} if (!o || !o.key) return;
+  OPT.spots[tagOf(o.key)] = { at: C ? C.at : H.time(f), where: C && C.where !== 'Title screen' ? C.where || '' : '', f: 'resume.st', r: 'race.txt' }; }
+function park() {
+  if (!A.run || A.run.name || !H.isOn() || !H.ready()) return; var k = tagOf(A.run.sig), w = where(), P = spots(), f = 'resume-' + k + '.st', now = H.wall();
+  if (w === 'Title screen' && P[k] && P[k].where !== w && H.time(cf(P[k].f))) { if (C) { C.at = now; savesWrite(); } return; }   /* the title screen is no spot to come back to when there is a better one */
+  if (!H.saveState(cf(f), spotWords())) return; H.raceKeep(cf('race-' + k + '.txt')); A.parked = true; P[k] = { at: now, where: w, f: f, r: 'race-' + k + '.txt', sig: H.savedSig(cf('psp')) }; HO.key = ''; saveOpt(); if (C) { C.at = now; C.where = w; C.n = changeCount(); savesWrite(); } }
+/* go on in the save game that is open: in the game that is on, at the exact spot, or from the last save inside the game. old: the exact spot although the save inside is newer */
+function contGame(old) {
+  if (A.wait) return; if (A.run && A.run.name) { H.stop(); A.run = null; } else if (A.run && H.isOn() && !isDirty()) { A.page = null; A.paused = false; return; }
+  park(); HO.key = ''; var s = spotNow(), back = A.page;
+  function fresh(why) { playNow(true, function (ok) { if (!ok) { A.page = back || 'home'; return; } asPlayed(); toast(why || (changeCount() ? 'Your game is on, with your changes in it.' : 'The original game is on.'), !!why); }); }
+  if (s.sp && (s.ok || old)) openSpot(cf(s.sp.f), function (r) { if (r !== true) { fresh(r === 'none' ? '' : r); return; } A.page = null; A.paused = false; H.raceResume(cf(s.sp.r)); asPlayed(); toast(C ? 'Welcome back, ' + C.name + '. ' + (s.sp.where || '') : 'Right where you left it.'); }); else fresh(); }
+/* open another save game (null = without one), without starting it */
+function useSave(c) { park(); H.stop(); A.run = null; C = c; takeOpt(); loadSetup(); asPlayed(); HO.key = ''; HO.focus = true; }
+/* from the list of save games: on it goes, unless Home has something to say first */
+function openSave(c) { if (A.wait) return; if (c !== C || (A.run && A.run.name)) useSave(c); var s = spotNow(); if (s.ok || s.why === 'none') contGame(); else { A.page = 'home'; A.top = true; } }
+/* the save game that was played last is open when the program starts */
+function openLast() { var L = saves().list.slice().sort(function (a, b) { return b.at - a.at; }), P = plainObj(OPTG.spots) ? OPTG.spots : {}, t = H.time('ff-resume.st'); Object.keys(P).forEach(function (k) { t = Math.max(t, P[k].at || 0); }); useSave(L.length && L[0].at >= t ? L[0] : null); }
+/* how the open save game was last played: what is picked for a new game after that does not stay behind in this one */
+function asPlayed() { HO.was = { c: C, j: A.last, look: lookOf(), home: copy(hm()) }; }
+/* what was set while playing belongs to this save game */
+function leftPlay() { if (HO.play) { HO.play = false; asPlayed(); } }
+function newSave(name) {   /* with what is picked now: the changes in the game, the look and My setup */
+  leftPlay(); var G = saves(), j = A.last, h = copy(hm()), l = lookOf(), w = HO.was; park(); H.stop(); A.run = null; if (w && w.c === C) { H.write(cf('setup.json'), w.j); Object.assign(OPT, w.look); OPT.home = w.home; saveOpt(); }
+  C = { id: G.next++, name: name, at: H.wall(), where: 'Title screen', n: 0 }; G.list.unshift(C); savesWrite(); Object.assign(OPT, l); OPT.home = h; OPT.spots = {}; H.write(cf('setup.json'), j); loadSetup(); saveOpt(); asPlayed(); playNow(true, function (ok) { if (ok) toast('Have a good journey, ' + name + '.'); else A.page = 'home'; }); }
+function dropSave(c) {
+  var P = (C === c ? OPT : json('save-' + c.id + '-options.json', {})).spots || {}; if (C === c) { H.stop(); A.run = null; } Object.keys(P).reduce(function (L, k) { return L.concat([P[k].f, P[k].r]); }, ['setup.json', 'options.json', 'race.txt', 'resume.st', 'spot1.st', 'spot2.st', 'spot3.st', 'spot4.st', 'spot5.st', 'spot6.st']).forEach(function (f) { H.delete('save-' + c.id + '-' + f); });
+  H.dropFolder('save-' + c.id + '-psp'); SG.list = SG.list.filter(function (x) { return x !== c; }); savesWrite(); if (C === c) openLast(); }
+function saveList() { leftPlay(); park(); A.page = 'saves'; A.top = true; }
 
 /* ---------- what was changed. The tool's own words ---------- */
 function changeList() { if (!A.changes) { try { A.changes = S.g ? T.changeItems() : []; A.changeN = S.g ? T.changeCount() : 0; } catch (e) { A.changes = []; H.log('changes: ' + e.message + e.stack); } } return A.changes; }
@@ -135,7 +158,9 @@ function saveAs(what) {
 function saveFile(name, bytes, words) { var x = (/\.([a-z0-9]+)$/i.exec(name) || ['', ''])[1], n = H.saveAs('Save', name, x.toUpperCase() + ' file|*.' + x, bytes); if (n === null) toast('That file could not be saved.', true); else if (n) toast(words || 'Saved ' + n + '.'); }
 
 /* ---------- what the game remembers right now ---------- */
-function where() { var n = H.isOn() ? H.peek(0x08C4C6B4, 2) : 0; return !playing() ? 'Title screen' : (n < 1200 && T.place(n)) || H.placeName(n) || 'Somewhere new'; }
-function playing() { return H.isOn() && H.ready() && H.peek(0x08AE1658, 4) !== 0 && H.peek(0x08C4F5F8, 2) + H.peek(0x08C4F5FA, 2) > 0 && H.peek(0x08C4F5F8, 2) < 1024 && (H.peek(0x08C4C6B4, 2) < 1200 || H.peek(0x08C4C6B4, 2) > 65532); }
+function where() { var n = H.isOn() ? H.peek(0x08C4C6B4, 2) : 0; return yearsOn() ? 'The After Years' : !playing() ? 'Title screen' : (n < 1200 && T.place(n)) || H.placeName(n) || 'Somewhere new'; }
+function yearsOn() { var p = H.peek; return !playing() && H.isOn() && H.ready() && p(0x08C4E5C8, 2) + p(0x08C4E5CA, 2) > 0 && p(0x08C4E5C8, 2) < 1024 && p(0x08C4E5CA, 2) < 1024 && p(0x08C4E5C8, 4) !== 0x1010101; }   /* 1010101: nothing was ever written there */
+/* the opening behind the title screen also has a place: the world map at 2, 0 */
+function playing() { return ((H.peek(0x08C4F5F8, 2) > 0 && H.peek(0x08C4F5FA, 2) > 0) || (H.peek(0x08C4C6B4, 2) > 0 && H.peek(0x08C4C6B4, 2) < 1200)) && H.isOn() && H.ready() && H.peek(0x08AE1658, 4) !== 0 && H.peek(0x08C4F5F8, 2) + H.peek(0x08C4F5FA, 2) > 0 && H.peek(0x08C4F5F8, 2) < 1024 && H.peek(0x08C4F5FA, 2) < 1024 && (H.peek(0x08C4C6B4, 2) < 1200 || H.peek(0x08C4C6B4, 2) > 65532); }
 /* what the tool's own pages ask of the program (tools/tool_end.js) */
 var PC = { changed: changed, redraw: redraw, toast: toast, go: function (t) { go(t); }, saveFile: saveFile };

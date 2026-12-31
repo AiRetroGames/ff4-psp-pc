@@ -1,0 +1,9 @@
+function wt(n){until(function(){waitTick();return H.isOn()&&H.ready()&&!A.wait&&!A.job;},60,n);} function say(n){step(function(){var s=spotNow(),h=hm();log(n+': page '+A.page+' save '+(C&&C.name)+' '+pos()+' spot '+(s.ok?'ok':s.why)+(s.run?' run':'')+' saved '+s.saved+' pick '+h.pick+(pickChanged()?'*':'')+' mine '+!!h.mine+' changes '+changeCount()+' spots '+Object.keys(spots()).length+' side '+OPT.side+' toast '+(A.toast&&A.toast.t));},1);}
+function real(){step(function(){A.toast=null;goHome();},4);}
+play(null);load(1);say('at map');tap('left',60,40);step(function(){OPT.side=2;saveOpt();},1);real();say('home');step(function(){var i=PICKS;pickSetup('orig');},4);say('orig');shot('orig');step(function(){pickSetup('mine');},4);say('mine back');
+step(function(){pickSetup('rnd');},4);say('rnd');shot('rnd');step(function(){contGame();},1);wt('rnd');say('rnd on');step(function(){},400);real();say('home 2');
+step(function(){pickSetup('mine');},4);say('mine 2');shot('back');step(function(){contGame();},1);wt('mine');step(function(){},30);say('continued');shot('cont');
+real();step(function(){T.setOpt('glow',2);changed();},3);say('glow');shot('changed');step(function(){changeBack(spotNow().last);},3);say('change back');
+step(function(){pickSetup('lv1');newSave('Second');},1);wt('second');say('second');step(function(){var o=json('save-1-options.json');log('first keeps: '+JSON.stringify([o.home.pick,o.side,Object.keys(o.spots)])+' level 1 in the first '+!!JSON.parse(H.readText('save-1-setup.json')).hero.lv1+' second '+JSON.stringify([hm().pick,OPT.side]));},2);
+step(function(){openSave(saves().list.filter(function(c){return c.name==='Tester';})[0]);},1);wt('tester');step(function(){},20);say('tester again');
+step(function(){goHome();dropSave(C);},3);say('dropped');shot('drop');step(function(){log('files '+['save-1-options.json','save-1-setup.json'].map(function(f){return H.time(f);}));},1);

@@ -1,0 +1,4 @@
+function wt(n){until(function(){waitTick();return H.isOn()&&H.ready()&&!A.wait&&!A.job;},60,n);} function say(n){step(function(){var s=spotNow(),h=hm();log(n+': page '+A.page+' save '+(C&&C.name)+' '+pos()+' spot '+(s.ok?'ok':s.why)+(s.run?' run':'')+' saved '+s.saved+' pick '+h.pick+(pickChanged()?'*':'')+' mine '+!!h.mine+' changes '+changeCount()+' spots '+Object.keys(spots()).length+' side '+OPT.side+' toast '+(A.toast&&A.toast.t));},1);}
+function real(){step(function(){A.toast=null;goHome();},4);}
+play(null);load(1);real();step(function(){H.stop();A.run=null;OPT.spots[tagOf(A.key)].sig='0123';HO.key='';A.toast=null;},4);say('older');shot('older');step(function(){contGame();},1);wt('new');say('from the save inside');step(function(){},30);
+step(function(){H.stop();A.run=null;HO.key='';A.page='home';},2);say('older 2');step(function(){contGame(true);},1);wt('older');step(function(){},20);say('older used');shot('olderin');

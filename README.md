@@ -17,6 +17,7 @@ The disc file is only read: changes are laid over it in memory. Nothing of the g
 | `app/logic/eng.js`, `tool.js` | the web tool's own code, cut out of its page by `tools/build_tool.py` (the page itself is not here) |
 | `app/logic/dom.js`, `draw.js` | draw the web tool's pages with the program's own menus |
 | `src/race.cpp`, `src/zrun/` | the strip beside the game and the speedrun timer: they only read the PSP's memory |
+| `app/home.js` | the home screen: Continue, the four choices and the boxes |
 | `app/cover.js` | the cover on the start page, drawn from the player's disc file each time |
 | `app/*.js` | save games, spots, quick menu, pages |
 

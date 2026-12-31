@@ -2,7 +2,7 @@
 var B={cross:1,square:2,select:4,start:8,up:16,down:32,left:64,right:128,circle:256,triangle:512,l:1024,r:2048};
 function tap(b,wait,hold){step(function(){H.force(B[b]);},hold||6);step(function(){H.force(0);},wait||60);}
 function pos(){return H.peek(0x08C4C6B4,2)+' ('+H.peek(0x08C4F5F8,2)+','+H.peek(0x08C4F5FA,2)+') '+where();}
-function play(setup){openGame();step(function(){var G=saves();if(setup){var st=typeof setup==='string'?(STATES[setup]||JSON.parse(fileText('@ROOT@/tests/setups/'+setup+'.json'))):setup;H.write('save-1-setup.json',JSON.stringify(st));}newSave('Tester');});until(function(){return H.isOn()&&H.ready()&&!A.wait;},60,'boot');step(function(){A.toast=null;A.t0=H.now();log('on, '+changeCount()+' changes');},1);}
+function play(setup){openGame();step(function(){var G=saves();if(setup){var st=typeof setup==='string'?(STATES[setup]||JSON.parse(fileText('@ROOT@/tests/setups/'+setup+'.json'))):setup;replaceMain(st);}newSave('Tester');});until(function(){return H.isOn()&&H.ready()&&!A.wait;},60,'boot');step(function(){A.toast=null;A.t0=H.now();log('on, '+changeCount()+' changes');},1);}
 function toTitle(){step(function(){},200);tap('cross',760);tap('start',120);tap('start',200);tap('cross',200);tap('cross',300);}
 
 /* load the save in slot n (1 = first) and be on the map */
