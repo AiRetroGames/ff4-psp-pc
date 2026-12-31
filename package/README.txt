@@ -1,4 +1,4 @@
-FINAL FANTASY IV COMPLETE COLLECTION PC 1.2.0
+FINAL FANTASY IV COMPLETE COLLECTION PC 1.3.0
 =============================================
 Start Final Fantasy IV Complete Collection.exe. The first time it asks for your own disc file: Final Fantasy IV: The Complete
 Collection for the PSP, US version (.iso, 880,771,072 bytes). It is only read, never changed and never sent anywhere.
@@ -9,6 +9,9 @@ In the game  Cross talks, opens and says OK. Circle goes back. Triangle opens th
 Program    Esc = the pages with every option    F4 = place and square    F6 / F7 = save your spot / go back to it
            F11 = full screen    Tab = faster    P = pause    M = mute
            Both sticks of a controller together (L3 + R3) = quick menu
+
+Beside the game: party, gold, time played and a speedrun timer, in four layouts. View > Information beside the game.
+Each save game keeps its own changes and settings. Your own cover on the start page: put cover.png or cover.jpg here.
 
 Everything extra is off at the start: then it is the original game, with The After Years and Interlude.
 PLAY    features, randomizer

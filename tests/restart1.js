@@ -1,0 +1,1 @@
+play(null);step(function(){OPT.volume=30;OPT.filter=4;OPT.bgPause=false;setSide(3);setRace(true);},200);tap('cross',760);tap('start',120);tap('start',200);tap('cross',200);tap('cross',300);tap('up',60);tap('cross',200);for(var i=0;i<12;i++)tap('cross',120);step(function(){log('leaving '+H.raceNow()+' '+pos());},1);step(function(){H.quit();},1);

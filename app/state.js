@@ -1,6 +1,6 @@
 /* The setup: what is changed in the game, undo, building the changes, save games, and running it. After Shadowrun PC's state.js. */
-var T = TOOLUI, S = T.S, VERSION = '1.2.0', GAME = 'Final Fantasy IV: The Complete Collection';
-var OPT0 = { stats: false, shape: 0, filter: 0, scale: 3, full: false, volume: 100, mute: false, bgPause: true, slot: 1, ui: 0, keys: null, pads: null, disc: '' };
+var T = TOOLUI, S = T.S, VERSION = '1.3.0', GAME = 'Final Fantasy IV: The Complete Collection';
+var OPT0 = { stats: false, side: 0, race: false, run: 'all', gt: false, shape: 0, filter: 0, scale: 3, full: false, volume: 100, mute: false, bgPause: true, slot: 1, ui: 0, keys: null, pads: null, disc: '' };
 var OPT = null, A = { page: null, run: null, paused: false, toast: null, undo: [], redo: [], last: '', key: '', keep: [] }, C = null;   /* C = the save game that is open, null = without one */
 function copy(o) { return JSON.parse(JSON.stringify(o)); }
 function plainObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
@@ -9,8 +9,23 @@ function mergeState(o) { return T.mergeState(copy(o)); }
 function cf(n) { return (C ? 'save-' + C.id + '-' : 'ff-') + n; }
 function json(name, bad) { try { var o = JSON.parse(H.readText(name) || 'null'); return o === null ? bad : o; } catch (e) { return bad; } }
 var FILTERS = ['Sharp pixels', 'Smooth', 'TV lines', 'CRT TV', 'Old TV on a cable', 'Black and white TV'], FILTER_NOTE = ['Every pixel with hard edges.', 'Soft, a little blurry.', 'Sharp, with thin dark lines.', 'Glowing lines, color strips and a curved screen.', 'Colors bleed a little, like an old antenna plug.', 'Very noir.'];
-function saveOpt() { H.write('ff-options.json', JSON.stringify(OPT, null, 1)); useOpt(); }
-function useOpt() { H.volume(OPT.mute ? 0 : OPT.volume); if (OPT.ui) H.uiScale(OPT.ui); H.bind(OPT.keys, OPT.pads); }
+/* the program's own settings are in ff-options.json; each save game has a copy of its own. Which disc file is used is the program's alone */
+var OPTG = null;
+function saveOpt() { if (C) H.write(cf('options.json'), JSON.stringify(OPT, null, 1)); else { OPTG = copy(OPT); H.write('ff-options.json', JSON.stringify(OPTG, null, 1)); } useOpt(); }
+function goodOpt(o) { o = Object.assign({}, OPT0, plainObj(o) ? o : {}); delete o.light; if (!FILTERS[o.filter]) o.filter = 0; if (!SIDES[o.side]) o.side = 0; if (!Array.isArray(o.keys) || o.keys.length !== 16) o.keys = keysDef(); if (!Array.isArray(o.pads) || o.pads.length !== 12) o.pads = PADS0.slice(); return o; }
+/* the settings of the save game that is open now. The first time it takes the program's own */
+function takeOpt() { var was = OPT, o = C ? json(cf('options.json'), null) : OPTG, first = C && !plainObj(o); OPT = goodOpt(copy(first ? OPTG : o)); OPT.disc = OPTG.disc; if (first) H.write(cf('options.json'), JSON.stringify(OPT, null, 1)); if (!OPT.ui) H.uiScale(A.ui0); if (!!was.full !== !!OPT.full) H.full(OPT.full); useOpt(); }
+/* what stands beside the game. F4 has its own: the plain numbers */
+var SIDES = ['Just the game', 'Party left, timer right', 'All at the right', 'All at the left', 'Slim strip'], SIDE_W = [[], [112, 128], [150], [150], [106]];
+function setSide(i) { OPT.stats = false; OPT.side = i; saveOpt(); } function sideAt() { return OPT.stats ? -1 : OPT.side; }
+function setRace(v) { OPT.race = v; saveOpt(); }
+/* the speedrun timer: which run, and a list of times for each kind of game */
+var RACE_AT = null;
+function tagOf(s) { var h = 5381, i; for (i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(16); }
+function raceTag() { return !A.run ? '' : A.run.name ? '-p' + tagOf(A.run.name) : A.run.sig === (A.plain || (A.plain = keyOf(T.fresh()))) ? '' : '-' + tagOf(A.run.sig); }
+function useRace() { var k = JSON.stringify([!!OPT.race, OPT.run, !!OPT.gt, raceTag()]); if (k === RACE_AT) return; if (RACE_AT !== null && H.raceNow()[0] === 1 && !A.parked) toast(OPT.race ? 'That run is over. The timer starts again with a new game.' : 'The timer is off.'); RACE_AT = k; H.raceSetup(!!OPT.race, OPT.run, !!OPT.gt, raceTag()); }
+function raceNo() { if (!OPT.race || H.raceNow()[0] !== 1) return false; toast('Not while the timer runs. Start a new game or switch the timer off first.', true); return true; }
+function useOpt() { H.volume(OPT.mute ? 0 : OPT.volume); if (OPT.ui) H.uiScale(OPT.ui); H.bind(OPT.keys, OPT.pads); useRace(); }
 function flipStats() { OPT.stats = !OPT.stats; saveOpt(); }
 function toast(t, bad) { A.toast = { t: t, bad: !!bad, at: H.now(), len: bad ? 8 : /…$/.test(t) ? 25 : 4 }; }
 /* two setups that make the same game have the same key */
@@ -28,7 +43,7 @@ function redraw() { A.root = null; }
 function openDisc(path, after) {
   if (!H.disc(path)) { toast('That file could not be opened.', true); return; }
   A.wait = { t: 'Reading your game' }; var name = path.replace(/^.*[\\\/]/, '');
-  T.open({ size: H.discSize(), read: function (at, n) { var b = H.discRead(at, n); return b ? Promise.resolve(b) : Promise.reject(new Error('it could not be read')); } }, name).then(function () { A.wait = null; A.keep = []; OPT.disc = path; saveOpt(); if (after) after(); }, function (e) { A.wait = null; S.g = null; H.disc(''); toast(e.message, true); });
+  T.open({ size: H.discSize(), read: function (at, n) { var b = H.discRead(at, n); return b ? Promise.resolve(b) : Promise.reject(new Error('it could not be read')); } }, name).then(function () { A.wait = null; A.keep = []; OPT.disc = OPTG.disc = path; H.write('ff-options.json', JSON.stringify(OPTG, null, 1)); useOpt(); artLoad(); if (after) after(); }, function (e) { A.wait = null; S.g = null; H.disc(''); toast(e.message, true); });
 }
 
 /* ---------- running the game ---------- */
@@ -43,8 +58,8 @@ function build(st, done) {
       var b = { key: key, reps: r.reps, size: r.reps.size || H.discSize(), took: H.now() - t }; A.keep.unshift(b); A.keep.length = Math.min(A.keep.length, 3); done(b); }, function (e) { A.wait = null; H.log('build: ' + (e && e.stack || e)); toast('Your changes could not be put in: ' + (e && e.message || e), true); done(null); }); };
 }
 function start(b, st, name) {   /* the machine, with this game in it */
-  var why = H.boot(b === true ? true : b.reps, b === true ? H.patchSize() : b.size, name ? 'ff-' + name + '-psp' : cf('psp').replace(/^ff-psp$/, 'ff-psp'), OPT.scale); if (why) { toast('The game could not start. ' + why, true); return false; }
-  A.run = { sig: b === true ? '' : b.key, st: st, name: b === true ? name : '', reps: b === true ? null : b.reps, big: b === true ? 0 : b.size }; A.page = null; A.paused = false; H.title((b === true ? name + ' - ' : S.st.fname ? S.st.fname + ' - ' : '') + 'Final Fantasy IV Complete Collection'); return true;
+  H.raceNew(!!A.parked); var why = H.boot(b === true ? true : b.reps, b === true ? H.patchSize() : b.size, name ? 'ff-' + name + '-psp' : cf('psp').replace(/^ff-psp$/, 'ff-psp'), OPT.scale); if (why) { toast('The game could not start. ' + why, true); return false; }
+  A.run = { sig: b === true ? '' : b.key, st: st, name: b === true ? name : '', reps: b === true ? null : b.reps, big: b === true ? 0 : b.size }; A.page = null; A.paused = false; useRace(); A.parked = false; H.title((b === true ? name + ' - ' : S.st.fname ? S.st.fname + ' - ' : '') + 'Final Fantasy IV Complete Collection'); return true;
 }
 function playNow(quiet, then) {
   var st = JSON.stringify(S.st), n = changeCount();
@@ -74,7 +89,7 @@ function openSpot(file, done) {   /* done(true), or done(words) when it could no
   if (A.run && !A.run.name && A.run.sig === o.key && H.isOn()) { if (H.ready()) { go(); return; } }
   var st = mergeState(JSON.parse(o.st)); build(st, function (b) { if (!b || !start(b, o.st)) { done('That spot could not be opened.'); return; } A.wait = { t: 'Going back to your spot', ready: function () { go(); } }; });
 }
-function loadState(i) { if (!S.g || A.wait) return; OPT.slot = i; saveOpt(); var was = A.run && A.run.sig; openSpot(cf('spot' + i + '.st'), function (r) { if (r === true) { A.page = null; A.paused = false; toast('Back to your spot in slot ' + i + '.' + (A.run.sig !== was ? ' The game has the changes it had back then.' : '')); } else toast(r === 'none' ? 'Slot ' + i + ' is empty.' : r, true); }); }
+function loadState(i) { if (!S.g || A.wait || raceNo()) return; OPT.slot = i; saveOpt(); var was = A.run && A.run.sig; openSpot(cf('spot' + i + '.st'), function (r) { if (r === true) { A.page = null; A.paused = false; toast('Back to your spot in slot ' + i + '.' + (A.run.sig !== was ? ' The game has the changes it had back then.' : '')); } else toast(r === 'none' ? 'Slot ' + i + ' is empty.' : r, true); }); }
 function when(t) { if (!t) return 'empty'; var d = new Date(t * 1000), h = d.getHours(); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()] + ' ' + d.getDate() + ', ' + (h % 12 || 12) + ':' + ('0' + d.getMinutes()).slice(-2) + (h < 12 ? ' AM' : ' PM'); }
 function slotTime(i) { return when(H.time(cf('spot' + i + '.st'))); }
 
@@ -82,15 +97,15 @@ function slotTime(i) { return when(H.time(cf('spot' + i + '.st'))); }
 var SG = null;
 function saves() { if (!SG) { SG = json('ff-saves.json', null); if (!SG || !Array.isArray(SG.list)) SG = { list: [], next: 1 }; } return SG; }
 function savesWrite() { H.write('ff-saves.json', JSON.stringify(SG, null, 1)); }
-function park() { if (!A.run || A.run.name || !H.isOn() || !H.ready()) return; H.saveState(cf('resume.st'), spotWords()); if (C) { C.at = H.wall(); C.where = where(); C.n = changeCount(); savesWrite(); } }
+function park() { if (!A.run || A.run.name || !H.isOn() || !H.ready()) return; H.saveState(cf('resume.st'), spotWords()); H.raceKeep(cf('race.txt')); A.parked = true; if (C) { C.at = H.wall(); C.where = where(); C.n = changeCount(); savesWrite(); } }
 /* your own game exactly as it was running, where you left it. Changes made since then stay waiting behind Play */
 function goOn(done) {
   var f = cf('resume.st'); if (!H.time(f)) { playNow(true, function (ok) { done(ok ? '' : false); }); return; }
-  openSpot(f, function (r) { if (r === true) { A.page = null; done(true); } else { H.delete(f); playNow(true, function (ok) { done(ok ? '' : false); }); } });
+  openSpot(f, function (r) { if (r === true) { A.page = null; H.raceResume(cf('race.txt')); done(true); } else { H.delete(f); playNow(true, function (ok) { done(ok ? '' : false); }); } });
 }
-function openSave(c) { park(); H.stop(); A.run = null; C = c; loadSetup(); goOn(function (ok) { if (ok === false) A.page = 'rules'; else if (ok) toast((c ? 'Welcome back, ' + c.name + '. ' + (c.where || '') : 'Right where you left it.') + (isDirty() ? ' Your newest changes wait behind Play (Esc).' : '')); else toast(changeCount() ? 'Your game is on, with your changes in it.' : 'The original game is on.'); }); }
-function newSave(name) { var G = saves(); park(); H.stop(); A.run = null; C = { id: G.next++, name: name, at: H.wall(), where: 'Title screen', n: 0 }; G.list.unshift(C); savesWrite(); loadSetup(); playNow(true, function () { toast('Have a good journey, ' + name + '.'); }); }
-function dropSave(c) { if (C === c) { H.stop(); A.run = null; } ['setup.json', 'resume.st', 'spot1.st', 'spot2.st', 'spot3.st', 'spot4.st', 'spot5.st', 'spot6.st'].forEach(function (f) { H.delete('save-' + c.id + '-' + f); }); H.dropFolder('save-' + c.id + '-psp'); SG.list = SG.list.filter(function (x) { return x !== c; }); savesWrite(); if (C === c) { C = null; loadSetup(); } }
+function openSave(c) { park(); H.stop(); A.run = null; C = c; takeOpt(); loadSetup(); goOn(function (ok) { if (ok === false) A.page = 'rules'; else if (ok) toast((c ? 'Welcome back, ' + c.name + '. ' + (c.where || '') : 'Right where you left it.') + (isDirty() ? ' Your newest changes wait behind Play (Esc).' : '')); else toast(changeCount() ? 'Your game is on, with your changes in it.' : 'The original game is on.'); }); }
+function newSave(name) { var G = saves(); park(); H.stop(); A.run = null; C = { id: G.next++, name: name, at: H.wall(), where: 'Title screen', n: 0 }; G.list.unshift(C); savesWrite(); takeOpt(); loadSetup(); playNow(true, function () { toast('Have a good journey, ' + name + '.'); }); }
+function dropSave(c) { if (C === c) { H.stop(); A.run = null; } ['setup.json', 'options.json', 'race.txt', 'resume.st', 'spot1.st', 'spot2.st', 'spot3.st', 'spot4.st', 'spot5.st', 'spot6.st'].forEach(function (f) { H.delete('save-' + c.id + '-' + f); }); H.dropFolder('save-' + c.id + '-psp'); SG.list = SG.list.filter(function (x) { return x !== c; }); savesWrite(); if (C === c) { C = null; takeOpt(); loadSetup(); } }
 function saveList() { park(); A.page = 'saves'; }
 
 /* ---------- what was changed. The tool's own words ---------- */
@@ -120,7 +135,7 @@ function saveAs(what) {
 function saveFile(name, bytes, words) { var x = (/\.([a-z0-9]+)$/i.exec(name) || ['', ''])[1], n = H.saveAs('Save', name, x.toUpperCase() + ' file|*.' + x, bytes); if (n === null) toast('That file could not be saved.', true); else if (n) toast(words || 'Saved ' + n + '.'); }
 
 /* ---------- what the game remembers right now ---------- */
-function where() { var n = H.isOn() ? H.peek(0x08C4C6B4, 2) : 0; return !playing() ? 'Title screen' : n ? T.place(n) || 'Somewhere new' : 'World map'; }
-function playing() { return H.isOn() && H.ready() && H.peek(0x08AE1658, 4) !== 0 && H.peek(0x08C4F5F8, 2) + H.peek(0x08C4F5FA, 2) > 0 && H.peek(0x08C4F5F8, 2) < 1024 && H.peek(0x08C4C6B4, 2) < 1000; }
+function where() { var n = H.isOn() ? H.peek(0x08C4C6B4, 2) : 0; return !playing() ? 'Title screen' : (n < 1200 && T.place(n)) || H.placeName(n) || 'Somewhere new'; }
+function playing() { return H.isOn() && H.ready() && H.peek(0x08AE1658, 4) !== 0 && H.peek(0x08C4F5F8, 2) + H.peek(0x08C4F5FA, 2) > 0 && H.peek(0x08C4F5F8, 2) < 1024 && (H.peek(0x08C4C6B4, 2) < 1200 || H.peek(0x08C4C6B4, 2) > 65532); }
 /* what the tool's own pages ask of the program (tools/tool_end.js) */
 var PC = { changed: changed, redraw: redraw, toast: toast, go: function (t) { go(t); }, saveFile: saveFile };

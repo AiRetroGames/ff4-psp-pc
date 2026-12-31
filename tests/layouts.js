@@ -1,0 +1,1 @@
+play(null);load(1);[0,1,2,3,4].forEach(function(i){step(function(){A.toast=null;setSide(i);},30);shot('L'+i);shot('L'+i);});step(function(){flipStats();},20);shot('F4');shot('F4');step(function(){flipStats();log('side '+OPT.side);qmOpen();},20);shot('qm');shot('qm');step(function(){qmClose();H.write('ram.bin',H.ram(0x08804000,0x00900000));},2);

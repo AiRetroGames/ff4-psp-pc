@@ -3,13 +3,13 @@
 var QM = { on: false, i: 0 };
 function qmLines() {
   var yes = function (v) { return v ? 'On' : 'Off'; }, step = function (v, d, n) { return (v + d + n) % n; }, sp = [1, 2, 4];
-  return [['Go on', '', null, qmClose], ['Numbers beside the game', yes(OPT.stats), flipStats],
+  return [['Go on', '', null, qmClose]].concat(H.raceNow()[3] ? [['The run is done', '', null, function () { qmClose(); raceDone(); }]] : [], [['Information beside the game', OPT.stats ? 'Numbers' : SIDES[OPT.side], function (d) { setSide(OPT.stats ? 0 : step(OPT.side, d, SIDES.length)); }], ['Numbers beside the game', yes(OPT.stats), flipStats], ['Speedrun timer', yes(OPT.race), function () { setRace(!OPT.race); }],
     ['Screen filter', FILTERS[OPT.filter], function (d) { OPT.filter = step(OPT.filter, d, FILTERS.length); saveOpt(); }], ['Full screen', yes(OPT.full), function () { setFull(!OPT.full); }],
     ['Volume', OPT.mute ? 'Off' : OPT.volume + '%', function (d) { var v = OPT.mute ? 0 : OPT.volume; v = Math.max(0, Math.min(100, Math.round(v / 10) * 10 + d * 10)); OPT.mute = !v; if (v) OPT.volume = v; saveOpt(); }],
     ['Game speed', (A.speed || 1) === 1 ? 'Normal' : A.speed + ' times', function (d) { A.speed = sp[step(Math.max(0, sp.indexOf(A.speed || 1)), d, 3)]; H.speed(A.speed); }],
     ['Save slot', String(OPT.slot), function (d) { OPT.slot = step(OPT.slot - 1, d, 6) + 1; saveOpt(); }],
     ['Save my spot', '', null, function () { qmClose(); saveState(OPT.slot); }], ['Back to my spot', '', null, function () { qmClose(); loadState(OPT.slot); }],
-    ['All options', '', null, function () { qmClose(); go(A.lastPage || 'rules'); }], ['Save games', '', null, function () { qmClose(); saveList(); }]];
+    ['All options', '', null, function () { qmClose(); go(A.lastPage || 'rules'); }], ['Save games', '', null, function () { qmClose(); saveList(); }]]);
 }
 function qmOpen() { if (A.page || !H.isOn()) return; QM.on = true; QM.i = 0; }
 function qmClose() { QM.on = false; }

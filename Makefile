@@ -13,7 +13,7 @@ CXXFLAGS = -O2 -std=gnu++17 -Wall -Wno-misleading-indentation -Wno-unused-functi
 INC = -I src -I out -I $(IM) -I $(IM)/backends -I $(TP)/stb -I $(TP)/quickjs -I $(TP)/miniz -I $(SDL)/include/SDL2 -D_GNU_SOURCE -DNDEBUG
 PPINC = -I $(PP) -I $(PP)/Common -I $(PP)/ext -I $(PP)/ext/glew -I $(PP)/ext/zlib -I $(PP)/ext/libzip -I $(PP)/ext/zstd/lib -I $(PP)/libretro/libretro-common/include -I $(B)/include -DUNICODE -D_UNICODE -DGLEW_STATIC -DGLEW_NO_GLU -D__LIBRETRO__ -DHAVE_LIBRETRO_VFS -D_XOPEN_SOURCE=700 -D__STDC_CONSTANT_MACROS -DASSETS_DIR='""' -fno-strict-aliasing -w
 C = $(TP)/stb/stb_image.c $(TP)/stb/stb_truetype.c $(TP)/miniz/miniz.c $(addprefix $(TP)/quickjs/,quickjs.c libregexp.c libunicode.c dtoa.c cutils.c)
-CPP = src/app.cpp src/host.cpp src/fast.cpp src/pieces.cpp src/disc.cpp $(addprefix $(IM)/,imgui.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp) $(IM)/backends/imgui_impl_sdl2.cpp $(IM)/backends/imgui_impl_opengl3.cpp
+CPP = src/app.cpp src/host.cpp src/fast.cpp src/pieces.cpp src/disc.cpp src/race.cpp src/zrun/run.cpp src/zrun/panel.cpp src/zrun/util.cpp $(addprefix $(IM)/,imgui.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp) $(IM)/backends/imgui_impl_sdl2.cpp $(IM)/backends/imgui_impl_opengl3.cpp
 OBJ = $(C:%.c=out/w/%.o) $(CPP:%.cpp=out/w/%.o) out/w/src/psp.o
 LR = $(filter-out %.d,$(wildcard $(B)/libretro/CMakeFiles/ppsspp_libretro.dir/*.obj $(B)/libretro/CMakeFiles/ppsspp_libretro.dir/libretro-common/*/*.obj))
 L = $(B)/lib/lib
@@ -37,7 +37,8 @@ out/w/%.o: %.cpp
 out/assets.h: tools/assets.py $(wildcard app/*.js app/logic/*.js)
 	@mkdir -p out
 	$(PYTHON) tools/assets.py $@ out/icon.ico
-out/w/src/app.o: out/assets.h src/psp.h src/host.h src/fast.h src/disc.h
+out/w/src/race.o out/w/src/zrun/run.o out/w/src/zrun/panel.o out/w/src/zrun/util.o: $(wildcard src/*.h src/zrun/*.h)
+out/w/src/app.o: out/assets.h src/race.h src/psp.h src/host.h src/fast.h src/disc.h
 out/w/res.o: out/assets.h tools/win.manifest
 	cp tools/win.manifest out/ && printf '1 ICON "icon.ico"\n1 24 "win.manifest"\n' > out/win.rc && cd out && $(WINDRES) win.rc -o w/res.o
 out/win/app.done: $(OBJ) out/w/res.o

@@ -1,0 +1,1 @@
+step(function(){},30);shot('welcome');shot('welcome');openGame();step(function(){SG={list:[{id:1,name:'Nick',at:H.wall(),where:'Fabul',n:3},{id:2,name:'Sam',at:H.wall(),where:'World map',n:0}],next:3};},60);shot('saves');shot('saves');

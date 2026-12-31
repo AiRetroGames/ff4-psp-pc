@@ -1,0 +1,2 @@
+play(null);load(1);step(function(){H.saveState('m.st',spotWords());},2);
+['a','b','ON1','c','ON2','d'].forEach(function(n){var on=/ON/.test(n);step(function(){H.loadState('m.st');OPT.side=on?2:0;setRace(on);H.speed(1);},1);tap('left',30,40);tap('triangle',90);tap('circle',90);tap('right',30,40);step(function(){},150);step(function(){log(n+' '+pos()+' race '+H.raceNow()[0]);H.write('m-'+n+'.bin',H.ram(0x08804000,0x017FC000));},1);step(function(){A.toast=null;},1);shot('m'+n);});
