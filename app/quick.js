@@ -19,14 +19,16 @@ function qmView() {
   ui.panel(440); ui.text('Quick menu', 2); ui.tight(true); L.forEach(function (x, i) { if (ui.nav(x[0], i === QM.i, x[2] && i === QM.i ? '<  ' + x[1] + '  >' : x[1])) hit = i; }); ui.tight(false); ui.space(2); note('Up and down to pick, left and right to change, A to choose, B to go back to the game.'); ui.endPage();
   if (hit >= 0) { QM.i = hit; qmDo(L[hit], L[hit][2] ? 1 : 0); }
 }
+/* left or right with nothing on that side: step between the side bar and the page */
+function sideStep(b) { if (A.page && A.page !== 'home' && A.page !== 'saves') QM.go = [b, 3, H.navAt()[0]]; }
 /* a button of the controller, by name; 'menu' is both sticks together */
 function appPad(b) {
   if (!S.g || CAP || A.wait) return;
   if (QM.on) { var L = qmLines(), n = L.length; if (b === 'up') QM.i = (QM.i + n - 1) % n; else if (b === 'down') QM.i = (QM.i + 1) % n; else if (b === 'left') { if (L[QM.i][2]) qmDo(L[QM.i], -1); } else if (b === 'right') { if (L[QM.i][2]) qmDo(L[QM.i], 1); } else if (b === 'a') qmDo(L[QM.i], L[QM.i][2] ? 1 : 0); else if (b === 'b' || b === 'menu' || b === 'start') qmClose(); return; }
-  if (A.page && A.page !== 'home' && A.page !== 'saves' && (b === 'left' || b === 'right')) QM.go = [b, 3, H.navAt()[0]];   // nothing on that side: step between the side bar and the page
+  if (b === 'left' || b === 'right') sideStep(b);
   if (b === 'menu') { if (!A.page) qmOpen(); else appKey('Escape'); } else if (b === 'b' && A.page && !ui.menuOpen()) appKey('Escape');
 }
 /* the controller belongs to the game, the quick menu or the pages: once a frame */
 function padFor() {
-  if (QM.go && !--QM.go[1]) { var g = QM.go, at = H.navAt(); QM.go = null; if (A.page && at[0] === g[2] && at[1] === (g[0] === 'left' ? 2 : 1)) { if (g[0] === 'left') QM.at = null; else QM.into = true; } }
+  if (QM.go && !--QM.go[1]) { var g = QM.go, at = H.navAt(); QM.go = null; if (A.page && at[0] === g[2] && at[1] === (g[0] === 'left' ? 2 : 1)) { if (g[0] === 'left') { QM.at = null; QM.show = true; } else QM.into = true; } }
   var w = QM.on ? 1 : A.page || !S.g ? A.page === 'maps' ? 2 : 3 : 0; if (w !== QM.who) { QM.who = w; H.padUi(w > 0, w >= 2, w === 3); } }

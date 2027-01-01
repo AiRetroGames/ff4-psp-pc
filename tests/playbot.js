@@ -1,7 +1,7 @@
 /* plays a new game by itself from Home to the village of Mist (tests/playmist.js goes on from there). @PICK@ = lv1 or rnd, @SEED@ = a seed or - */
 /* a new game with a choice of Home, by script */
 var PK='@PICK@',SEED='@SEED@',LASTM=-1;
-openGame();step(function(){if(PK!=='mine')pickSetup(PK);if(SEED!=='-')rzSet({seed:SEED});log(PK+' '+(S.st.rz&&S.st.rz.on?'seed '+S.st.rz.seed:'')+' level 1 '+!!T.hero().lv1);},2);
+openGame();step(function(){pickSetup(PK);},1);until(function(){return hm().pick===PK;},30,'pick');step(function(){if(SEED!=='-')rzSet({seed:SEED});log(PK+' '+(S.st.rz&&S.st.rz.on?'seed '+S.st.rz.seed:'')+' level 1 '+!!T.hero().lv1);},2);
 step(function(){newSave('Bot');},1);shot('w');shot('w');until(function(){waitTick();return H.isOn()&&H.ready()&&!A.wait;},90,'boot');step(function(){A.toast=null;setSide(2);},1);
 function watch(){if(M()!==LASTM){LASTM=M();log('   '+H.count()+' map '+pos()+' time '+H.peek(0x08BF73F5,1)+':'+H.peek(0x08BF73F4,1)+' fight '+!!H.peek(0x08AB789C,4));}}
 function mash(n,end){var k=0;step(function(){k=0;},1);Q.push([function(){watch();if(++k>n||(end&&end())){H.force(0);return;}H.force(k%2?B.cross:0);return true;},8]);}

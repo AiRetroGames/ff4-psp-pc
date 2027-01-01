@@ -1,0 +1,6 @@
+openGame();var t0;step(function(){t0=H.now();pickSetup('rnd');},1);until(function(){return hm().pick==='rnd';},60,'pick');
+step(function(){log('first click '+Math.round((H.now()-t0)*1000)+' ms, seed ok '+/^[A-Z0-9]{6}$/.test(T.rz.now().seed));var c=T.rz.ctx(),m=T.rz.suggested().filter(function(q){return q.id==='med';})[0],lo=[[99,99],[99,99]],b=[0,1].map(function(k){return startGear(c,k,{});}),w=0,R=[],d=0;
+for(var i=0;i<100;i++){var t=H.now();pickSetup('rnd');w=Math.max(w,H.now()-t);var it=FF4RZ.roll(c,S.st).item,g=[0,1].map(function(k){return startGear(c,k,it);});g.forEach(function(x,k){lo[k][0]=Math.min(lo[k][0],x[0]);lo[k][1]=Math.min(lo[k][1],x[1]);});R.push([g[0][0]+g[1][0]+.5*(g[0][1]+g[1][1]),T.rz.now().seed,JSON.stringify(g)]);if(T.rz.seed()!==T.rz.now().seed)d++;}
+R.sort(function(a,b){return a[0]-b[0];});log('original '+JSON.stringify(b)+' lowest over 100 clicks '+JSON.stringify(lo)+' slowest click '+Math.round(w*1000)+' ms, weakest '+R[0]);
+var U={};R.forEach(function(x){U[x[1]]=1;});log('different seeds '+Object.keys(U).length);
+rzSet({seed:'HUNDRED13'});log('typed seed stays '+T.rz.now().seed+' code '+T.rz.code(T.rz.now()));pickSetup('mine');log('back to '+hm().pick+' randomizer '+T.rz.on());},1);

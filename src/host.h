@@ -5,6 +5,8 @@
 #include <vector>
 #include <cstdint>
 typedef std::vector<uint8_t> Bytes;
+// tests (FF_TEST): nothing may reach the screen, the speakers or the clipboard. Such calls are written to ff-blocked.txt instead
+bool os_test(); void os_quiet(); void os_blocked(const std::string &what);
 bool os_read(const std::string &path, Bytes &out);
 bool os_write(const std::string &path, const void *d, size_t n);   // a new file first: a failed write never loses the old one
 long long os_time(const std::string &path);                        // when it was written (seconds), 0 = no such file

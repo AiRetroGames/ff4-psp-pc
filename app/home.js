@@ -11,13 +11,19 @@ function lookOf() { var o = {}; LOOKK.forEach(function (k) { o[k] = OPT[k]; }); 
 function putLook(l) { LOOKK.forEach(function (k) { if (l[k] !== undefined) OPT[k] = l[k]; }); saveOpt(); }
 function pickNow() { return tagOf(A.key) + JSON.stringify(lookOf()); }
 function pickChanged() { var h = hm(); return h.pick !== 'mine' && h.base !== pickNow(); }
-function pickSetup(p) {
+/* Surprise me only: a seed where Cecil and Kain do not start with weaker weapons, and lose at most one point of armor. The enemies are never rolled there, but with the weakest
+   weapons the first boss was lost. A seed that is typed, a code and the randomizer page are not limited */
+function startGear(c, k, it) { var s = FF4HEROES.start(c.w.elf, k, false, false), r = [0, 0]; ['rh', 'lh', 'head', 'body', 'arms'].forEach(function (q) { var e = s[q] > 0 && c.D.equip(s[q]); if (e) r[c.D.cat(s[q]) >= 19 ? 1 : 0] += it[s[q]] && it[s[q]].power !== undefined ? it[s[q]].power : e.power; }); return r; }
+function seedFair(c, seed, lvl) { var it = FF4RZ.roll(c, { rz: { on: true, lvl: String(lvl), o: { gear: true }, seed: seed } }).item || {}; return [0, 1].every(function (k) { var a = startGear(c, k, {}), b = startGear(c, k, it); return b[0] >= a[0] && b[1] >= a[1] - 1; }); }
+function fairSeed(q) { var c = T.rz.ctx(), s = T.rz.seed(), i = 0; while (c && i++ < 400 && !seedFair(c, s, q.lvl)) s = T.rz.seed(); return s; }
+function pickSetup(p, go) {
+  if (p === 'rnd' && !go && !T.rz.ctx()) { var on = function () { pickSetup(p, true); }; T.rz.ready().then(on, on); return; }
   leftPlay();
   var h = hm(), st, l; if (p === 'mine' && h.pick === 'mine') return; if (h.pick === 'mine') h.mine = { st: JSON.parse(A.last), look: lookOf() };
   if (p === 'mine') { st = h.mine.st; l = h.mine.look; h.mine = null; h.pick = p; h.base = ''; replaceMain(st); putLook(l); return; }
   st = T.fresh(); if (h.mine.st.fname) st.fname = h.mine.st.fname; l = copy(h.mine.look); if (p === 'orig') Object.assign(l, LOOK0); useState(st);
   if (p === 'lv1') T.presets().forEach(function (q) { if (q.id === 'lv1') for (var i = 0; i < 2; i++) T.rows().forEach(function (r) { var v = q.want(r); if (v !== null && r.get() !== v) r.set(v); }); });
-  if (p === 'rnd') T.rz.suggested().forEach(function (q) { if (q.id === 'med') Object.assign(T.rz.now(), { on: true, lvl: String(q.lvl), o: copy(q.o), seed: T.rz.seed() }); });
+  if (p === 'rnd') T.rz.suggested().forEach(function (q) { if (q.id === 'med') Object.assign(T.rz.now(), { on: true, lvl: String(q.lvl), o: copy(q.o), seed: fairSeed(q) }); });
   h.pick = p; changed(); putLook(l); h.base = pickNow(); saveOpt(); }
 function keepPick() { var h = hm(); h.pick = 'mine'; h.mine = null; h.base = ''; saveOpt(); toast('This is My setup now.'); }
 

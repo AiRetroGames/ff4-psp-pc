@@ -1,5 +1,5 @@
 /* The setup: what is changed in the game, undo, building the changes, save games, and running it. After Shadowrun PC's state.js. */
-var T = TOOLUI, S = T.S, VERSION = '1.4.0', GAME = 'Final Fantasy IV: The Complete Collection';
+var T = TOOLUI, S = T.S, VERSION = '1.4.1', GAME = 'Final Fantasy IV: The Complete Collection';
 var OPT0 = { stats: false, side: 0, race: false, run: 'all', gt: false, shape: 0, filter: 0, scale: 3, full: false, volume: 100, mute: false, bgPause: true, slot: 1, ui: 0, keys: null, pads: null, disc: '' };
 var OPT = null, A = { page: null, run: null, paused: false, toast: null, undo: [], redo: [], last: '', key: '', keep: [] }, C = null;   /* C = the save game that is open, null = without one */
 function copy(o) { return JSON.parse(JSON.stringify(o)); }

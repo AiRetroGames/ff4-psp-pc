@@ -76,7 +76,7 @@ function pageRnd() {
 var NS = { name: '' };
 function pageSaves() {
   var G = saves(), cw = coverWidth(); ui.group(); coverView(cw); ui.endGroup(); ui.same(26); ui.child('savr', 0, 0, 5); bigName(cw);
-  if (btn('Back to Home', 0, 2)) { A.page = 'home'; A.top = true; } ui.text('Who’s playing?', 3); note('Each save game keeps its own changes and settings, so you come back to the game just the way you left it.'); ui.space(4);
+  if (btn('Back to Home', 0, 2)) { A.page = 'home'; A.top = true; } if (HO.at !== 'saves') ui.focus(!!(A.pad || H.navAt()[2])); ui.text('Who’s playing?', 3); note('Each save game keeps its own changes and settings, so you come back to the game just the way you left it.'); ui.space(4);
   G.list.forEach(function (c) { ui.push('sg' + c.id); card('sg', function () { ui.group(); ui.text(c.name, 2); note((c.where || 'Title screen') + '   ' + when(c.at) + (c.n ? '   ' + c.n + ' change' + (c.n === 1 ? '' : 's') : '')); ui.endGroup(); ui.right(230); if (btn('Play', 90, 1)) A.after = function () { openSave(c); }; ui.same(); if (twice('sd' + c.id, 'Delete', 'Press again')) A.after = function () { dropSave(c); toast(c.name + ' is gone.'); }; }); ui.pop(); });
   card('sgn', function () { ui.text('New save game', 2); note('It starts with what is picked on Home.'); box('sgname', NS.name, 24, 260, function (v) { NS.name = v; }, 'Your name'); ui.same(); if (btn('Start', 90, G.list.length ? 0 : 1)) { var n = NS.name.trim(); if (!n) toast('Type a name first.', true); else { NS.name = ''; A.after = function () { newSave(n); }; } } });
   if (btn('Play without a save game', 0, 2)) A.after = function () { openSave(null); }; ui.endChild();
@@ -173,7 +173,7 @@ function side() {
   ui.text(other ? '' : !d ? (n ? n + ' change' + (n === 1 ? '' : 's') + ' in this game' : 'The original game') : A.run ? (n ? n + ' change' + (n === 1 ? '' : 's') + '. ' : '') + 'The game starts again with them.' : '', 1);
   if (d && A.run) { if (btn(other ? 'Back to ' + (other.length > 16 ? 'the patch' : other) : 'Go on without them', ui.avail()[0], 2)) A.page = null; } ui.tight(true);
   ui.space(3); if (ui.nav('Home', false, '')) goHome(); ui.space(3); lab('SAVE GAME'); ui.space(2); if (ui.nav(C ? 'All save games' : 'Save games', false, C ? C.name.slice(0, 10) : '')) saveList();
-  NAV.forEach(function (G) { ui.space(3); lab(G[0]); ui.space(2); G[1].forEach(function (p) { var at = A.page === p[0]; if (ui.nav(p[1], at, '')) menuGo(p[0]); if (at && A.pad && QM.at !== p[0]) { QM.at = p[0]; ui.focus(); } }); }); ui.tight(false); ui.endChild();
+  NAV.forEach(function (G) { ui.space(3); lab(G[0]); ui.space(2); G[1].forEach(function (p) { var at = A.page === p[0]; if (ui.nav(p[1], at, '')) menuGo(p[0]); if (at && QM.at !== p[0]) { QM.at = p[0]; ui.focus(!!(A.pad || QM.show || H.navAt()[2])); QM.show = false; } }); }); ui.tight(false); ui.endChild();
 }
 function welcome() {
   ui.page(false); var v = ui.avail(), w = Math.min(900, v[0] - 40), cw = coverWidth(); ui.cursor((v[0] - w) / 2, Math.max(20, v[1] / 2 - 220)); ui.child('welcome', w, 0, 1); ui.group(); coverView(cw); ui.endGroup(); ui.same(26); ui.child('welr', 0, 0, 5); bigName(cw); ui.space(6); ui.text('Choose your own copy of the game to start: ' + GAME + ' for the PSP, US version (ULUS10560), as an .iso file made from your UMD.'); ui.space(6); if (btn('Choose your game file...', 260, 1)) openAny(); ui.space(4); note('You can also drop the file on this window, or put it next to the program. It is only ever read, stays where it is and is never sent anywhere. Next time the game opens by itself.'); ui.endChild(); ui.endChild(); ui.endPage();
@@ -233,6 +233,7 @@ function showToast() {
 function appKey(k, ctrl, alt) {
   if (A.wait) return;
   if (ctrl && k === 'O') { openAny(); return; } if (alt && k === 'Return') { setFull(!OPT.full); return; } if (H.typing() || !S.g || A.wait) return; if (A.page === 'maps' && !ctrl && !alt && WEB.key(k.length === 1 ? k.toLowerCase() : k)) return;
+  if ((k === 'Left' || k === 'Right') && !ctrl && !alt) { sideStep(k.toLowerCase()); return; }
   if (ctrl && k === 'Z') undo(); else if (ctrl && k === 'Y') redo(); else if (ctrl || alt) return;
   else if (k === 'F4') flipStats(); else if (k === 'F6') saveState(OPT.slot); else if (k === 'F7') loadState(OPT.slot); else if (k === 'F11') setFull(!OPT.full);
   else if (k === 'Escape') { if (ui.menuOpen()) return; if (QM.on) { qmClose(); return; } if (A.page) { if (H.isOn() && A.run) A.page = null; else if (A.page !== 'home') menuGo('home'); } else menuGo(A.lastPage || 'home'); }

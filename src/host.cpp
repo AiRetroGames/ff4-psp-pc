@@ -49,7 +49,32 @@ bool os_canWrite(const std::string &dir) {
   return true;
 }
 
+bool os_test() { static bool t = getenv("FF_TEST") != NULL; return t; }
+void os_blocked(const std::string &what) { if (FILE *f = fopen("ff-blocked.txt", "a")) { fprintf(f, "%s\n", what.c_str()); fclose(f); } }
 #ifdef _WIN32
+// every call of the whole program, SDL and the PSP core included, goes through the list of imports: there they are replaced
+static int WINAPI q_boxA(HWND, LPCSTR t, LPCSTR, UINT) { os_blocked(std::string("message box: ") + (t ? t : "")); return IDOK; }
+static int WINAPI q_boxW(HWND, LPCWSTR t, LPCWSTR, UINT) { os_blocked("message box: " + utf8(t ? t : L"")); return IDOK; }
+static HINSTANCE WINAPI q_shell(HWND, LPCWSTR, LPCWSTR f, LPCWSTR, LPCWSTR, INT) { os_blocked("open: " + utf8(f ? f : L"")); return (HINSTANCE)42; }
+static BOOL WINAPI q_openFile(LPOPENFILENAMEW o) { os_blocked("open file window: " + utf8(o->lpstrTitle ? o->lpstrTitle : L"")); return FALSE; }
+static BOOL WINAPI q_saveFile(LPOPENFILENAMEW o) { os_blocked("save file window: " + utf8(o->lpstrTitle ? o->lpstrTitle : L"")); return FALSE; }
+static INT_PTR WINAPI q_dialog(HINSTANCE, LPCDLGTEMPLATEW, HWND, DLGPROC, LPARAM) { os_blocked("dialog"); return 0; }
+static BOOL WINAPI q_flash(PFLASHWINFO) { return FALSE; }
+static BOOL WINAPI q_front(HWND) { os_blocked("window to the front"); return FALSE; }
+static BOOL WINAPI q_show(HWND w, int how) { if (how == SW_HIDE) return ShowWindowAsync(w, SW_HIDE); os_blocked("show window"); return FALSE; }
+static HANDLE WINAPI q_clip(UINT, HANDLE) { os_blocked("clipboard"); return NULL; }
+static BOOL WINAPI q_clipEmpty() { return FALSE; }
+static int q_system(const char *s) { os_blocked(std::string("run: ") + (s ? s : "")); return -1; }
+static FILE *q_popen(const char *s, const char *) { os_blocked(std::string("run: ") + (s ? s : "")); return NULL; }
+void os_quiet() {
+  if (!os_test()) return; SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX); SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS); _putenv("SDL_AUDIODRIVER=dummy");
+  static const struct { const char *n; void *f; } L[] = { { "MessageBoxA", (void *)q_boxA }, { "MessageBoxW", (void *)q_boxW }, { "ShellExecuteW", (void *)q_shell }, { "GetOpenFileNameW", (void *)q_openFile }, { "GetSaveFileNameW", (void *)q_saveFile }, { "DialogBoxIndirectParamW", (void *)q_dialog },
+    { "FlashWindowEx", (void *)q_flash }, { "SetForegroundWindow", (void *)q_front }, { "ShowWindow", (void *)q_show }, { "SetClipboardData", (void *)q_clip }, { "EmptyClipboard", (void *)q_clipEmpty }, { "system", (void *)q_system }, { "_popen", (void *)q_popen } };
+  uint8_t *b = (uint8_t *)GetModuleHandleW(NULL); auto *nt = (IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew); auto *d = (IMAGE_IMPORT_DESCRIPTOR *)(b + nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress); int found = 0;
+  for (; d->Name; d++) { auto *n = (IMAGE_THUNK_DATA *)(b + d->OriginalFirstThunk), *t = (IMAGE_THUNK_DATA *)(b + d->FirstThunk); for (; n->u1.AddressOfData; n++, t++) if (!IMAGE_SNAP_BY_ORDINAL(n->u1.Ordinal)) { const char *s = (const char *)((IMAGE_IMPORT_BY_NAME *)(b + n->u1.AddressOfData))->Name;
+    for (auto &q : L) if (!strcmp(s, q.n)) { DWORD o; if (!VirtualProtect(&t->u1.Function, 8, PAGE_READWRITE, &o)) _Exit(9); t->u1.Function = (ULONGLONG)q.f; VirtualProtect(&t->u1.Function, 8, o, &o); found++; } } }
+  os_blocked("blocked calls: " + std::to_string(found)); if (found < 8) _Exit(9);   // never run a test without the block
+}
 long long os_size(const std::string &path) { struct _stat64 s; return _wstat64(wide(path).c_str(), &s) || (s.st_mode & _S_IFDIR) ? -1 : (long long)s.st_size; }
 std::vector<std::string> os_list(const std::string &dir) { std::vector<std::string> r; WIN32_FIND_DATAW d; HANDLE h = FindFirstFileW((wide(dir) + L"\\*").c_str(), &d); if (h != INVALID_HANDLE_VALUE) { do { std::string n = utf8(d.cFileName); if (n != "." && n != "..") r.push_back(d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY ? n + "/" : n); } while (FindNextFileW(h, &d)); FindClose(h); } return r; }
 std::string os_find(const std::string &dir, const std::string &what) { WIN32_FIND_DATAW d; HANDLE h = FindFirstFileW(wide(dir + what).c_str(), &d); if (h == INVALID_HANDLE_VALUE) return ""; FindClose(h); return utf8(d.cFileName); }
@@ -58,6 +83,7 @@ bool os_copyFolder(const std::string &a, const std::string &b) { CreateDirectory
 void os_makeFolder(const std::string &dir) { CreateDirectoryW(wide(dir).c_str(), NULL); }
 static std::string dialog(void *win, bool save, const std::string &title, const std::string &name, const std::string &filter) {
   if (const char *t = getenv("FF_DIALOG")) return t;   // tests
+  if (os_test()) { os_blocked((save ? "save file window: " : "open file window: ") + title); return ""; }
   std::wstring f = wide(filter), t = wide(title), n = wide(name); for (auto &c : f) if (c == L'|') c = 0; f += L'\0'; f += L'\0';
   std::vector<wchar_t> buf(4096, 0); n = n.substr(0, 200); std::copy(n.begin(), n.end(), buf.begin());
   OPENFILENAMEW o; memset(&o, 0, sizeof o); o.lStructSize = sizeof o; o.hwndOwner = hwndOf(win); o.lpstrFilter = f.c_str(); o.lpstrFile = buf.data(); o.nMaxFile = (DWORD)buf.size(); o.lpstrTitle = t.c_str();
@@ -65,7 +91,7 @@ static std::string dialog(void *win, bool save, const std::string &title, const 
   size_t dot = name.rfind('.'); std::wstring ext = dot == std::string::npos ? L"" : wide(name.substr(dot + 1)); if (save && !ext.empty()) o.lpstrDefExt = ext.c_str();
   return (save ? GetSaveFileNameW(&o) : GetOpenFileNameW(&o)) ? utf8(buf.data()) : "";
 }
-void os_url(const std::string &url) { if (!url.compare(0, 8, "https://")) ShellExecuteW(NULL, L"open", wide(url).c_str(), NULL, NULL, SW_SHOWNORMAL); }
+void os_url(const std::string &url) { if (os_test()) { os_blocked("web page: " + url); return; } if (!url.compare(0, 8, "https://")) ShellExecuteW(NULL, L"open", wide(url).c_str(), NULL, NULL, SW_SHOWNORMAL); }
 bool os_fetch(const std::string &url, Bytes &out) {
   std::wstring u = wide(url); URL_COMPONENTS c; memset(&c, 0, sizeof c); c.dwStructSize = sizeof c; wchar_t host[300], path[8000]; c.lpszHostName = host; c.dwHostNameLength = 300; c.lpszUrlPath = path; c.dwUrlPathLength = 8000;
   if (!WinHttpCrackUrl(u.c_str(), 0, 0, &c) || c.nScheme != INTERNET_SCHEME_HTTPS) return false;
@@ -89,7 +115,7 @@ static std::string dialog(void *, bool save, const std::string &title, const std
   size_t i = filter.find('|'); if (i != std::string::npos) { std::string w = filter.substr(i + 1, filter.find('|', i + 1) - i - 1); for (auto &c : w) if (c == ';') c = ' '; a.push_back("--file-filter=" + filter.substr(0, i) + " | " + w); }
   return ask(a);
 }
-void os_url(const std::string &url) { if (url.compare(0, 8, "https://")) return; if (fork() == 0) { if (fork() == 0) { execlp("xdg-open", "xdg-open", url.c_str(), (char *)NULL); _exit(127); } _exit(0); } wait(NULL); }
+void os_url(const std::string &url) { if (os_test()) { os_blocked("web page: " + url); return; } if (url.compare(0, 8, "https://")) return; if (fork() == 0) { if (fork() == 0) { execlp("xdg-open", "xdg-open", url.c_str(), (char *)NULL); _exit(127); } _exit(0); } wait(NULL); }
 bool os_fetch(const std::string &url, Bytes &out) { return !url.compare(0, 8, "https://") && runOut({ "curl", "-sfL", "--proto", "=https", "--max-time", "20", "-A", "retro-game-pc/1.0", url }, out, 16u << 20); }
 #endif
 std::string os_openDialog(void *w, const std::string &t, const std::string &f) { return dialog(w, false, t, "", f); }

@@ -1,4 +1,4 @@
-FINAL FANTASY IV COMPLETE COLLECTION PC 1.4.0
+FINAL FANTASY IV COMPLETE COLLECTION PC 1.4.1
 =============================================
 Start Final Fantasy IV Complete Collection.exe. The first time it asks for your own disc file: Final Fantasy IV: The Complete
 Collection for the PSP, US version (.iso, 880,771,072 bytes). It is only read, never changed and never sent anywhere.
