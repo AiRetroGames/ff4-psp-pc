@@ -126,9 +126,9 @@ function pageSound() { h1('Sound'); card('snd', function () { field('Volume', fu
 var BTN = ['Cross', 'Square', 'Select', 'Start', 'Up', 'Down', 'Left', 'Right', 'Circle', 'Triangle', 'L', 'R', 'Stick up', 'Stick down', 'Stick left', 'Stick right'], BORDER = [4, 5, 6, 7, 12, 13, 14, 15, 0, 8, 1, 9, 10, 11, 3, 2];
 var KEYS0 = ['X', 'A', 'Right Shift', 'Return', 'Up', 'Down', 'Left', 'Right', 'Z', 'S', 'Q', 'W', 'I', 'K', 'J', 'L'], PADS0 = [0, 2, 4, 6, 11, 12, 13, 14, 1, 3, 9, 10], CAP = null;
 function pageControls() {
-  var P = H.pads(); h1('Controls', 'Click a box, then press the key or the controller button you want. Esc cancels. Both sticks of a controller pressed together (L3 and R3) open the quick menu during a game.');
-  card('ctl', function () { note(P[0] ? 'Controller: ' + P[0] : 'No controller. Plug one in and it shows up here.'); if (!ui.table('ct', [['Button', 90], ['Key', 160], ['Controller', 160], ['##g', 16], ['Button##2', 80], ['Key##2', 160], ['Controller##2', 160]])) return;
-    for (var i = 0; i < 8; i++) { ui.row(); [i, i + 8].forEach(function (q, s) { var b = BORDER[q]; if (s) ui.col(); ui.col(); ui.frameText(); ui.text(BTN[b], 0, null, false); [1, 2].forEach(function (k) { ui.col(); if (k === 2 && b > 11) { ui.frameText(); note('Left stick'); return; } var on = CAP && CAP.b === b && CAP.k === k, v = k === 1 ? H.keyName(OPT.keys[b]) : padName(OPT.pads[b]); if (btn((on ? (k === 1 ? 'Press a key...' : 'Press a button...') : v || 'None') + '##' + b + '.' + k, 144, on ? 1 : 0)) { CAP = { b: b, k: k }; H.capture(k); } }); }); } ui.endTable(); });
+  var P = H.pads(); h1('Controls', 'Click a box, then press the key or the controller button you want. Esc cancels, B on a controller leaves a key box, and after 6 seconds it stays as it was. Both sticks of a controller pressed together (L3 and R3) open the quick menu during a game.');
+  card('ctl', function () { note(P[0] || P[1] ? 'Controller: ' + P.filter(Boolean).join(' and ') : 'No controller. Plug one in and it shows up here.'); if (!ui.table('ct', [['Button', 90], ['Key', 160], ['Controller', 160], ['##g', 16], ['Button##2', 80], ['Key##2', 160], ['Controller##2', 160]])) return;
+    for (var i = 0; i < 8; i++) { ui.row(); [i, i + 8].forEach(function (q, s) { var b = BORDER[q]; if (s) ui.col(); ui.col(); ui.frameText(); ui.text(BTN[b], 0, null, false); [1, 2].forEach(function (k) { ui.col(); if (k === 2 && b > 11) { ui.frameText(); note('Left stick'); return; } var on = CAP && CAP.b === b && CAP.k === k, v = k === 1 ? H.keyName(OPT.keys[b]) : padName(OPT.pads[b]); if (btn((on ? (k === 1 ? 'Press a key...' : 'Press a button...') : v || 'None') + '###' + b + '.' + k, 144, on ? 1 : 0)) { CAP = { b: b, k: k, t: H.now() }; H.capture(k); } }); }); } ui.endTable(); });
   if (btn('Back to the usual controls', 0, 2)) { OPT.keys = keysDef(); OPT.pads = PADS0.slice(); saveOpt(); }
   ui.text('In the game', 2); card('how', function () { note(HOWTO); });
 }
@@ -210,7 +210,8 @@ function waitTick() {
 }
 function appFrame() {
   waitTick();
-  WEB.tick(); DRAW.sweep(); if (A.job && A.wait && A.wait.seen) { var jb = A.job; A.job = null; jb(); } if (A.wait) A.wait.seen = true; var pd = !!H.pads()[0]; if (pd !== !!A.pad) { A.pad = pd; if (pd && !QM.told) { QM.told = true; toast('Controller ready. Press both sticks together (L3 and R3) for the quick menu.'); } }
+  if (CAP && (H.now() - CAP.t > 6 || A.page !== 'controls')) { CAP = null; H.capture(0); }   /* nobody pressed anything: leave it as it was */
+  WEB.tick(); DRAW.sweep(); if (A.job && A.wait && A.wait.seen) { var jb = A.job; A.job = null; jb(); } if (A.wait) A.wait.seen = true; var pd = H.pads().some(Boolean); if (pd !== !!A.pad) { A.pad = pd; if (pd && !QM.told) { QM.told = true; toast('Controller ready. Press both sticks together (L3 and R3) for the quick menu.'); } }
   if (A.after) { var fn = A.after; A.after = null; fn(); }
   var play = !A.page && !!S.g && H.isOn(), bar = !OPT.full || !play || ui.menuOpen() || (H.mouseY() < 34 && H.idle() < 3); if (bar) menus();
   play = !A.page && !!S.g && H.isOn(); if (QM.on && !play) qmClose(); padFor(); if (!A.page) QM.at = null; H.run(play && !A.paused && !A.blur && !QM.on && (!A.wait || !!A.wait.ready) || !!(A.wait && A.wait.ready));
@@ -236,7 +237,7 @@ function appKey(k, ctrl, alt) {
   if ((k === 'Left' || k === 'Right') && !ctrl && !alt) { sideStep(k.toLowerCase()); return; }
   if (ctrl && k === 'Z') undo(); else if (ctrl && k === 'Y') redo(); else if (ctrl || alt) return;
   else if (k === 'F4') flipStats(); else if (k === 'F6') saveState(OPT.slot); else if (k === 'F7') loadState(OPT.slot); else if (k === 'F11') setFull(!OPT.full);
-  else if (k === 'Escape') { if (ui.menuOpen()) return; if (QM.on) { qmClose(); return; } if (A.page) { if (H.isOn() && A.run) A.page = null; else if (A.page !== 'home') menuGo('home'); } else menuGo(A.lastPage || 'home'); }
+  else if (k === 'Escape') { if (ui.menuOpen() || (A.page && H.navAt()[1] === 3)) return; if (QM.on) { qmClose(); return; } if (A.page) { if (H.isOn() && A.run) A.page = null; else if (A.page !== 'home') menuGo('home'); } else menuGo(A.lastPage || 'home'); }
   else if (!A.page && k === 'P' && !bound('P')) A.paused = !A.paused; else if (k === 'M' && !bound('M')) { OPT.mute = !OPT.mute; saveOpt(); toast(OPT.mute ? 'Sound is off.' : 'Sound is on.'); }
 }
 function bound(n) { return OPT.keys.indexOf(H.keyCode(n)) >= 0; }

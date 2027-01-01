@@ -26,9 +26,9 @@ function appPad(b) {
   if (!S.g || CAP || A.wait) return;
   if (QM.on) { var L = qmLines(), n = L.length; if (b === 'up') QM.i = (QM.i + n - 1) % n; else if (b === 'down') QM.i = (QM.i + 1) % n; else if (b === 'left') { if (L[QM.i][2]) qmDo(L[QM.i], -1); } else if (b === 'right') { if (L[QM.i][2]) qmDo(L[QM.i], 1); } else if (b === 'a') qmDo(L[QM.i], L[QM.i][2] ? 1 : 0); else if (b === 'b' || b === 'menu' || b === 'start') qmClose(); return; }
   if (b === 'left' || b === 'right') sideStep(b);
-  if (b === 'menu') { if (!A.page) qmOpen(); else appKey('Escape'); } else if (b === 'b' && A.page && !ui.menuOpen()) appKey('Escape');
+  if (b === 'menu') { if (!A.page) qmOpen(); else appKey('Escape'); } else if (b === 'b' && A.page && !ui.menuOpen() && H.navAt()[1] !== 3) appKey('Escape');   /* inside the map, B only steps out of it */
 }
 /* the controller belongs to the game, the quick menu or the pages: once a frame */
 function padFor() {
   if (QM.go && !--QM.go[1]) { var g = QM.go, at = H.navAt(); QM.go = null; if (A.page && at[0] === g[2] && at[1] === (g[0] === 'left' ? 2 : 1)) { if (g[0] === 'left') { QM.at = null; QM.show = true; } else QM.into = true; } }
-  var w = QM.on ? 1 : A.page || !S.g ? A.page === 'maps' ? 2 : 3 : 0; if (w !== QM.who) { QM.who = w; H.padUi(w > 0, w >= 2, w === 3); } }
+  var w = QM.on ? 1 : A.page || !S.g ? 3 : 0; if (w !== QM.who) { QM.who = w; H.padUi(w > 0, w >= 2, w === 3); } }

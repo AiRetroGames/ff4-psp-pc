@@ -155,7 +155,7 @@ var DRAW = (function () {
     ui.group(); k = box.kids.filter(function (x) { return has(x, 'mapstack'); })[0];
     r = ui.scrollBox('map' + id, mid, h - 42, box._want ? [box.scrollLeft || 0, box.scrollTop || 0] : undefined); box.box = [mid, h - 42];
     if (k) { if (box._want) box._want--; else if (r[0] !== box.scrollLeft || r[1] !== box.scrollTop) { box.scrollLeft = r[0]; box.scrollTop = r[1]; if (box.onscroll) box.onscroll(); }
-      stack(k, id, mid); r = ui.wheel(); if (r[1] && r[0]) { b = find(fl, function (q) { return q.tag === 'button' && q.a['aria-label'] === (r[0] > 0 ? 'Bigger' : 'Smaller'); }); if (b && !b.disabled) b.fire('click'); } }
+      stack(k, id, mid); b = H.navAt(); if (b[2] && b[1] > 1) ui.over(b[1] === 3 ? 'Arrows or D-pad: move the map.  Esc or B: back to the buttons' : 'Enter or A on the map: move it', r[0] + 10, r[1] + 8, '#ffffff'); r = ui.wheel(); if (r[1] && r[0]) { b = find(fl, function (q) { return q.tag === 'button' && q.a['aria-label'] === (r[0] > 0 ? 'Bigger' : 'Smaller'); }); if (b && !b.disabled) b.fire('click'); } }
     else { ui.space(8); inside(box, id + '.b', mid, {}); if (!box.kids.length) ui.text('Opening the map…', 1); } ui.endChild(); flow(fl, id + '.f', mid, {}); ui.endGroup(); ui.same(10);
     ui.child('pal' + id, side, h, 0, true); block(pal, id + '.p', ui.avail()[0], {}); ui.endChild(); if (st) flow(st, id + '.s', room, {});
   }

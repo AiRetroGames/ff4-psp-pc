@@ -13645,6 +13645,14 @@ static float inline NavScoreItemDistInterval(float cand_min, float cand_max, flo
 }
 
 // Scoring function for keyboard/gamepad directional navigation. Based on https://gist.github.com/rygorous/6981057
+// (FF4 PC) a flattened child inside a flattened child counts as entered from the outside too, not only a direct child
+static bool NavIsInside(ImGuiWindow* window, ImGuiWindow* outer) { for (ImGuiWindow* w = window->ParentWindow; w; w = w->ParentWindow) if (w == outer) return true; return false; }
+static bool NavMayEnter(ImGuiWindow* window, const ImRect& rect_rel) // straight ahead only, when it is more than one box deep: what is beside the cursor is not below it
+{
+    ImGuiContext& g = *GImGui; if (window->ParentWindow == g.NavWindow) return true; if (!NavIsInside(window, g.NavWindow)) return false;
+    ImRect a = ImGui::WindowRectRelToAbs(g.NavWindow, g.NavWindow->NavRectRel[g.NavLayer]), b = ImGui::WindowRectRelToAbs(window, rect_rel);
+    return g.NavMoveDir == ImGuiDir_Up || g.NavMoveDir == ImGuiDir_Down ? a.Min.x < b.Max.x && b.Min.x < a.Max.x : a.Min.y < b.Max.y && b.Min.y < a.Max.y;
+}
 static bool ImGui::NavScoreItem(ImGuiNavItemData* result, const ImRect& nav_bb)
 {
     ImGuiContext& g = *GImGui;
@@ -13658,9 +13666,8 @@ static bool ImGui::NavScoreItem(ImGuiNavItemData* result, const ImRect& nav_bb)
     g.NavScoringDebugCount++;
 
     // When entering through a NavFlattened border, we consider child window items as fully clipped for scoring
-    if (window->ParentWindow == g.NavWindow)
+    if (NavIsInside(window, g.NavWindow))
     {
-        IM_ASSERT((window->ChildFlags | g.NavWindow->ChildFlags) & ImGuiChildFlags_NavFlattened);
         if (!window->ClipRect.Overlaps(cand))
             return false;
         cand.ClipWithFull(window->ClipRect); // This allows the scored item to not overlap other candidates in the parent window
@@ -14625,7 +14632,7 @@ void ImGui::NavMoveRequestApplyResult()
             result = &g.NavMoveResultLocalVisible;
 
     // Maybe entering a flattened child from the outside? In this case solve the tie using the regular scoring rules.
-    if (result != &g.NavMoveResultOther && g.NavMoveResultOther.ID != 0 && g.NavMoveResultOther.Window->ParentWindow == g.NavWindow)
+    if (result != &g.NavMoveResultOther && g.NavMoveResultOther.ID != 0 && NavMayEnter(g.NavMoveResultOther.Window, g.NavMoveResultOther.RectRel))
         if ((g.NavMoveResultOther.DistBox < result->DistBox) || (g.NavMoveResultOther.DistBox == result->DistBox && g.NavMoveResultOther.DistCenter < result->DistCenter))
             result = &g.NavMoveResultOther;
     IM_ASSERT(g.NavWindow && result->Window);
