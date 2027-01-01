@@ -1,0 +1,1 @@
+toXY(16,13,40);shot('d1');mash(500);shot('d2');mash(1200);shot('d3');mash(9000,function(){return M()===0xFFFD||M()===50;});step(function(){},300);keep('s6');shot('d4');step(function(){log('END fights '+FIGHTS+' lost '+LOST+' changes '+changeCount()+' dirty '+isDirty());},1);
