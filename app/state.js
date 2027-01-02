@@ -1,6 +1,6 @@
 /* The setup: what is changed in the game, undo, building the changes, save games, and running it. After Shadowrun PC's state.js. */
-var T = TOOLUI, S = T.S, VERSION = '1.4.2', GAME = 'Final Fantasy IV: The Complete Collection';
-var OPT0 = { stats: false, side: 0, race: false, run: 'all', gt: false, shape: 0, filter: 0, scale: 3, full: false, volume: 100, mute: false, bgPause: true, slot: 1, ui: 0, keys: null, pads: null, disc: '' };
+var T = TOOLUI, S = T.S, VERSION = '1.5.0', GAME = 'Final Fantasy IV: The Complete Collection';
+var OPT0 = { stats: false, side: 0, race: false, run: 'all', gt: false, shape: 0, filter: 0, sun: 'off', scale: 3, full: false, volume: 100, mute: false, bgPause: true, slot: 1, ui: 0, keys: null, pads: null, disc: '' };
 var OPT = null, A = { page: null, run: null, paused: false, toast: null, undo: [], redo: [], last: '', key: '', keep: [] }, C = null;   /* C = the save game that is open, null = without one */
 function copy(o) { return JSON.parse(JSON.stringify(o)); }
 function plainObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
@@ -12,7 +12,7 @@ var FILTERS = ['Sharp pixels', 'Smooth', 'TV lines', 'CRT TV', 'Old TV on a cabl
 /* the program's own settings are in ff-options.json; each save game has a copy of its own. Which disc file is used is the program's alone */
 var OPTG = null;
 function saveOpt() { if (C) H.write(cf('options.json'), JSON.stringify(OPT, null, 1)); else { OPTG = copy(OPT); H.write('ff-options.json', JSON.stringify(OPTG, null, 1)); } useOpt(); }
-function goodOpt(o) { o = Object.assign({}, OPT0, plainObj(o) ? o : {}); delete o.light; if (!FILTERS[o.filter]) o.filter = 0; if (!SIDES[o.side]) o.side = 0; if (!Array.isArray(o.keys) || o.keys.length !== 16) o.keys = keysDef(); if (!Array.isArray(o.pads) || o.pads.length !== 12) o.pads = PADS0.slice(); return o; }
+function goodOpt(o) { o = Object.assign({}, OPT0, plainObj(o) ? o : {}); delete o.light; if (!FILTERS[o.filter]) o.filter = 0; if (!SUNS.some(function (x) { return x[0] === o.sun; })) o.sun = 'off'; if (!SIDES[o.side]) o.side = 0; if (!Array.isArray(o.keys) || o.keys.length !== 16) o.keys = keysDef(); if (!Array.isArray(o.pads) || o.pads.length !== 12) o.pads = PADS0.slice(); return o; }
 /* the settings of the save game that is open now. The first time it takes the program's own */
 function takeOpt() { var was = OPT, o = C ? json(cf('options.json'), null) : OPTG, first = C && !plainObj(o); OPT = goodOpt(copy(first ? OPTG : o)); if (first) { delete OPT.spots; delete OPT.home; } OPT.disc = OPTG.disc; oldSpot(); if (first) H.write(cf('options.json'), JSON.stringify(OPT, null, 1)); if (!OPT.ui) H.uiScale(A.ui0); if (!!was.full !== !!OPT.full) H.full(OPT.full); useOpt(); }
 /* what stands beside the game. F4 has its own: the plain numbers */
@@ -25,7 +25,7 @@ function tagOf(s) { var h = 5381, i; for (i = 0; i < s.length; i++) h = (h * 33 
 function raceTag() { return !A.run ? '' : A.run.name ? '-p' + tagOf(A.run.name) : A.run.sig === (A.plain || (A.plain = keyOf(T.fresh()))) ? '' : '-' + tagOf(A.run.sig); }
 function useRace() { var k = JSON.stringify([!!OPT.race, OPT.run, !!OPT.gt, raceTag()]); if (k === RACE_AT) return; if (RACE_AT !== null && H.raceNow()[0] === 1 && !A.parked) toast(OPT.race ? 'That run is over. The timer starts again with a new game.' : 'The timer is off.'); RACE_AT = k; H.raceSetup(!!OPT.race, OPT.run, !!OPT.gt, raceTag()); }
 function raceNo() { if (!OPT.race || H.raceNow()[0] !== 1) return false; toast('Not while the timer runs. Start a new game or switch the timer off first.', true); return true; }
-function useOpt() { H.volume(OPT.mute ? 0 : OPT.volume); if (OPT.ui) H.uiScale(OPT.ui); H.bind(OPT.keys, OPT.pads); useRace(); }
+function useOpt() { H.volume(OPT.mute ? 0 : OPT.volume); if (OPT.ui) H.uiScale(OPT.ui); H.light(OPT.sun); H.bind(OPT.keys, OPT.pads); useRace(); }
 function flipStats() { OPT.stats = !OPT.stats; saveOpt(); }
 function toast(t, bad) { A.toast = { t: t, bad: !!bad, at: H.now(), len: bad ? 8 : /…$/.test(t) ? 25 : 4 }; }
 /* two setups that make the same game have the same key */

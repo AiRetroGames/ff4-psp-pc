@@ -13,6 +13,7 @@ The disc file is only read: changes are laid over it in memory. Nothing of the g
 | `src/psp.cpp` | PPSSPP as a machine in the program |
 | `src/disc.cpp` | the player's disc file with the changes laid over it, patches, saving |
 | `src/app.cpp`, `host.cpp` | window, menus, sound, controllers, screen filters, and what the scripts may ask for |
+| `src/look.cpp`, `place.h` | sun, shadows, day and night, lights in the dark: which dot of the picture is what, and the light on it. Picture only |
 | `src/fast.cpp`, `pieces.cpp` | slow parts of the web tool, again in C++, with the same result to the byte |
 | `app/logic/eng.js`, `tool.js` | the web tool's own code, cut out of its page by `tools/build_tool.py` (the page itself is not here) |
 | `app/logic/dom.js`, `draw.js` | draw the web tool's pages with the program's own menus |
@@ -26,6 +27,7 @@ Four tables that the web page carries (map list, script lengths, world pictures,
 ## Tests
 `FF4_GAME=<folder with your disc file> bash tests/one.sh tables` and so on. They run in a hidden, silent window.
 `tour.js` goes through every split, `outside.js` walks out of towns, `fight.js` checks life in a fight, `settings.js` and `restart1/2.js` the settings of each save game, `memory.js` that the strip changes nothing.
+The light: `suntour.js` photographs chosen places at chosen hours, `sunsteady.js` and `sunscroll.js` with `sunscroll.py` check that nothing flickers, `sunmem.js` with `sunmem.py` that the game itself never notices, `sunkeys.js` the keys and menus, `after.js`, `interlude.js` and `hero.js` do the other two parts.
 `same.sh` compares changed games with the web tool's own (made by `web.js` in Chrome), `pl.sh` plays from save games, `pages.sh` takes pictures of every page,
 `inside.cpp` looks for pieces of the game in the finished program (`dump.js` unpacks the game for it).
 

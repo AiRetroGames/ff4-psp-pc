@@ -1,0 +1,7 @@
+/* pictures of places with the light: the way into Baron leads somewhere else each time (in memory only). TOUR = file names of maps, HRS = hours; save 01-worldmap-baron */
+var to={},ids={},w;
+play(null);load(1);step(function(){H.mouse(0,0,0);setSun('cycle');A.toast=null;H.saveState('walk.st',spotWords());w=S.w;for(var m=0;m<900;m++){var f='';try{f=w.mapFile(m);}catch(e){break;}f=(f||'').toLowerCase().replace(/\.cn2$/,'');if(f&&ids[f]===undefined)ids[f]=m;}
+  for(var q=0;q<900;q++){var L;try{L=w.exits(q);}catch(e){break;}L.forEach(function(e){if(!to[e.target])to[e.target]=[e.x,e.y];});}w.entrances().forEach(function(e){if(!to[e.map]){var d=w.v(0x2BF808+28*e.id);to[e.map]=[w.elf[d+4],w.elf[d+8]];}});},2);
+TOUR.forEach(function(f){var m;step(function(){m=ids[f];if(/^m-?\d/.test(f)){var q=f.slice(1).split(',');m=+q[0];if(q[1])to[m]=[+q[1],+q[2]];}if(m===undefined){log('no map '+f);return;}for(var k=0;k<900&&!to[m];k++){try{if(w.mapFile(k).toLowerCase().replace(/\.cn2$/,'')===f&&to[k])m=k;}catch(e){break;}}if(!to[m])to[m]=[8,8];H.loadState('walk.st');},30);
+  step(function(){if(m===undefined)return;for(var k=0;k<40;k++)H.poke(0x08804000+0x2BF808+28*k,new Uint8Array([m&255,m>>8&255,m<0?255:0,m<0?255:0,to[m][0],0,0,0,to[m][1],0,0,0]));},4);tap('right',220,40);
+  HRS.forEach(function(h){step(function(){if(h==='off')setSun('off');else{setSun('cycle');H.hour(h);}A.toast=null;},24);step(function(){if(h!=='off')log(f+' '+h+' at '+M()+' | '+H.lightSay().replace(/^.*scene/,'scene'));H.shot('p-'+f.replace(/,/g,'_')+'-'+h+'.bmp');},2);});});

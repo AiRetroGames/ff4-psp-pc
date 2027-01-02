@@ -1,0 +1,3 @@
+/* the light changes nothing of the game: the same buttons with it off and on, and the whole memory at the end of the same frame, written to m-*.raw (sunmem.py compares). Save 01-worldmap-baron */
+play(null);load(1);step(function(){A.toast=null;H.saveState('m.st',spotWords());},2);
+['a','b','ON1','c','ON2','d'].forEach(function(n){var on=/ON/.test(n);step(function(){setSun(on?'cycle':'off');H.hour(22);H.loadState('m.st');},1);tap('left',30,40);tap('triangle',90);tap('circle',90);tap('right',30,40);tap('down',60,40);tap('up',90,90);step(function(){},150);step(function(){H.ramOut('m-'+n+'.raw');},30);step(function(){log(n+' '+pos());},1);});
